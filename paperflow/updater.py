@@ -1,10 +1,11 @@
-"""Update PaperFlow from its GitHub repository when the app opens.
+"""Self-update from GitHub when the app opens (shared module: identical in
+every program; the app identity comes from the package __init__).
 
-Works when PaperFlow was installed with ``git clone``: on start-up it runs
-``git fetch`` in the background; if the GitHub version is newer, the
-Library shows a banner with "Update now", which runs ``git pull --ff-only``
-and restarts the app. Your papers live in the library folder, outside the
-program folder, so an update never touches them.
+Works when the program was installed with ``git clone``: on start-up the
+app calls ``check_async``, which runs ``git fetch`` in a background thread;
+if GitHub is ahead it shows an "Update and Restart" banner that calls
+``apply()`` (``git pull --ff-only``) and then ``restart()``. User data must
+live outside the program folder, so an update never touches it.
 """
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+
+from . import ENTRY, __version__
 
 APP_DIR = Path(__file__).resolve().parent.parent
 _ENV = dict(os.environ, GIT_TERMINAL_PROMPT="0", LC_ALL="C")
@@ -35,7 +38,6 @@ def is_git_install() -> bool:
 
 def version(short: bool = False) -> str:
     """Human-readable version: '1.2.0 (abc1234, 2026-12-01)'."""
-    from . import __version__
     if not is_git_install():
         return __version__
     code, out = _git("log", "-1", "--format=%h" if short else "--format=%h, %cs")
@@ -102,5 +104,5 @@ def _install_requirements() -> None:
 
 def restart() -> None:
     """Start the updated program in place of this one."""
-    script = APP_DIR / "run_paperflow.py"
+    script = APP_DIR / ENTRY
     os.execv(sys.executable, [sys.executable, str(script)])
