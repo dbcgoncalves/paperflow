@@ -65,6 +65,8 @@ class ProjectWindow(tk.Toplevel):
         em = tk.Menu(fm, tearoff=0)
         em.add_command(label="Manuscript, Word (.docx)",
                        command=lambda: self.export("docx"))
+        em.add_command(label="Overleaf package (.zip)",
+                       command=lambda: self.export("overleaf"))
         em.add_command(label="Manuscript, LaTeX (.tex)",
                        command=lambda: self.export("tex"))
         em.add_command(label="Manuscript, Markdown (.md)",
@@ -275,6 +277,16 @@ class ProjectWindow(tk.Toplevel):
                 p = self.ask_save(".docx", "Word")
                 if p:
                     X.manuscript_docx(m, p)
+            elif what == "overleaf":
+                from .latex import overleaf_zip
+                p = self.ask_save(".zip", "Overleaf package", "_overleaf")
+                if p:
+                    warn = overleaf_zip(m, p)
+                    msg = ("Overleaf package saved.\n\nIn Overleaf: New "
+                           "Project > Upload Project, choose this .zip.")
+                    if warn:
+                        msg += "\n\nMissing files:\n" + "\n".join(warn)
+                    messagebox.showinfo(APP_NAME, msg, parent=self)
             elif what == "pptx":
                 try:
                     import pptx  # noqa: F401

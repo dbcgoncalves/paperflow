@@ -14,8 +14,15 @@ def _sections_body(p):
 
 def _abstract_text(p):
     s = section(p, "abstract")
-    return (s["text"].strip() if s and s["text"].strip()
-            else assembled_abstract(p))
+    t = (s["text"].strip() if s and s["text"].strip()
+         else assembled_abstract(p))
+    return _readable(p, t)
+
+
+def _readable(p, text):
+    """Word/Markdown show LaTeX papers as plain readable text."""
+    from .latex import is_latex, to_plain
+    return to_plain(text) if is_latex(p) else text
 
 
 # --------------------------------------------------------------------------
@@ -30,7 +37,7 @@ def manuscript_markdown(p: dict) -> str:
         out += [f"*{m['affiliations']}*", ""]
     out += ["**Abstract** — " + _abstract_text(p), ""]
     for n, s in enumerate(_sections_body(p), 1):
-        out += [f"## {n}. {s['heading']}", "", s["text"].strip(), ""]
+        out += [f"## {n}. {s['heading']}", "", _readable(p, s["text"]).strip(), ""]
     if p["figures"]:
         out += ["## Figures", ""]
         for i, f in enumerate(p["figures"], 1):
@@ -109,39 +116,9 @@ def tex_escape(s: str) -> str:
 
 
 def manuscript_latex(p: dict) -> str:
-    m = p["meta"]
-    body = []
-    fig_labels = {}
-    for i, f in enumerate(p["figures"], 1):
-        fig_labels[i] = f"fig:{i}"
-
-    def conv(text):
-        t = tex_escape(text.strip())
-        t = re.sub(r"\b(Fig\.|Figure)\s*(\d+)",
-                   lambda mm: f"{mm.group(1)}~\\ref{{fig:{mm.group(2)}}}", t)
-        return t
-
-    for s in _sections_body(p):
-        body.append(f"\\section{{{tex_escape(s['heading'])}}}\n"
-                    f"\\label{{sec:{s['key']}}}\n\n{conv(s['text'])}\n")
-    figs = []
-    for i, f in enumerate(p["figures"], 1):
-        inc = (f"\\includegraphics[width=\\columnwidth]{{{f['file']}}}"
-               if f["file"] else "\\fbox{figure placeholder}")
-        figs.append("\\begin{figure}[t]\n\\centering\n" + inc +
-                    f"\n\\caption{{{tex_escape(f['title'])}}}\n"
-                    f"\\label{{fig:{i}}}\n\\end{{figure}}\n")
-    return ("\\documentclass[10pt]{article}\n"
-            "\\usepackage[utf8]{inputenc}\n\\usepackage{graphicx}\n"
-            "\\usepackage{amsmath}\n\n"
-            f"\\title{{{tex_escape(chosen_title(p))}}}\n"
-            f"\\author{{{tex_escape(m['authors'])}\\\\ "
-            f"\\small {tex_escape(m['affiliations'])}}}\n"
-            "\\date{}\n\n\\begin{document}\n\\maketitle\n\n"
-            f"\\begin{{abstract}}\n{conv(_abstract_text(p))}\n\\end{{abstract}}\n\n"
-            + "\n".join(body) + "\n" + "\n".join(figs) +
-            "\n% \\bibliographystyle{unsrt}\n% \\bibliography{refs}\n"
-            "\\end{document}\n")
+    """main.tex in the paper's journal template (see latex.py)."""
+    from .latex import document
+    return document(p)
 
 
 # --------------------------------------------------------------------------
@@ -165,7 +142,7 @@ def manuscript_docx(p: dict, path: str) -> None:
     para.add_run(_abstract_text(p))
     for n, s in enumerate(_sections_body(p), 1):
         d.add_heading(f"{n}. {s['heading']}", level=1)
-        for chunk in re.split(r"\n\s*\n", s["text"].strip()):
+        for chunk in re.split(r"\n\s*\n", _readable(p, s["text"]).strip()):
             if chunk.strip():
                 d.add_paragraph(chunk.strip())
     if p["figures"]:

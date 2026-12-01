@@ -151,6 +151,7 @@ def default_project() -> dict:
             "abstract_word_limit": "200", "word_limit": "",
             "deadline": "", "status": "Logic design", "submitted_on": "",
             "notes": "", "archived": False,
+            "latex_mode": False, "latex_template": "revtex-aps",
         },
         "three_point": {
             "superiority": "", "single_word": "",
@@ -177,6 +178,7 @@ def default_project() -> dict:
         "sections": [{"key": k, "heading": h, "text": ""}
                      for k, h in DEFAULT_SECTIONS],
         "figures": [],
+        "bib": {"path": "", "content": ""},
         "glossary": [],
         "review": {"checks": {}, "rounds": []},
         "submission": {

@@ -70,6 +70,9 @@ def stems(text: str) -> set[str]:
 
 
 def word_count(text: str) -> int:
+    if "\\" in (text or ""):  # LaTeX: count the readable words only
+        from .latex import to_plain
+        text = to_plain(text)
     return len(re.findall(r"\S+", text or ""))
 
 
@@ -343,6 +346,11 @@ def run_all_checks(p: dict) -> list[tuple[str, str, str]]:
         wc = word_count(full)
         add("manuscript", "fail" if wc > lim else "ok",
             f"Manuscript length {wc}/{lim} words.")
+
+    # ---- LaTeX
+    from .latex import problems as latex_problems
+    for lvl, msg in latex_problems(p):
+        add("manuscript", lvl, "LaTeX: " + msg)
 
     # ---- figures
     body = "\n".join(s["text"] for s in p["sections"] if s["key"] != "abstract")

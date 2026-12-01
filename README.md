@@ -77,6 +77,25 @@ and Launchpad and can be dragged to the Dock. On Windows it creates a
 desktop shortcut. The shortcut starts the program folder you installed
 with git, so it keeps working after every update.
 
+## LaTeX and Overleaf
+
+On the Project page of each paper (card "LaTeX & Overleaf"):
+
+- **Text is: Plain text / LaTeX.** In LaTeX mode you write maths, units,
+  citations and references directly (`$\mu_0 H$`, `\SI{200}{Oe}`,
+  `\cite{key}`, `Fig.~\ref{fig:1}`); the editor colours commands, maths,
+  citations and comments. Plain "Fig. 3" is turned into `\ref{fig:3}` in
+  both modes. Word and Markdown exports show a readable version.
+- **Journal template:** APS and AIP (REVTeX 4.2), IEEE (IEEEtran),
+  Elsevier (elsarticle), or a generic article.
+- **Bibliography:** choose a `.bib` file or paste it from Overleaf. Then the
+  References tab in "Grow Slides into Paper" inserts `\cite{}` (several at
+  once with Cmd-click), and stage 3 can fill the most relevant prior work
+  from a `.bib` entry. The Review stage flags unclosed `$`, unbalanced
+  braces and citations missing from the `.bib`.
+- **Export for Overleaf (.zip):** `main.tex` + `refs.bib` + `figures/`. In
+  Overleaf: New Project > Upload Project, choose the zip.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have

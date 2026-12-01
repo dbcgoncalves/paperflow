@@ -62,7 +62,7 @@ def compose_solved_problem(value: str) -> str:
 def draft_most_relevant(p: dict) -> str:
     c = p["conventional"]
     who = c["first_author"].strip()
-    ref = f" [{c['ref_key']}]" if c["ref_key"].strip() else " [ref]"
+    ref = _cite(p, c["ref_key"]) or " [ref]"
     lead = f"{who} et al.{ref}" if who else f"The most relevant work{ref}"
     parts = []
     if c["trick"].strip():
@@ -76,8 +76,16 @@ def draft_most_relevant(p: dict) -> str:
     return " ".join(parts)
 
 
-def draft_history_paragraph(h: dict) -> str:
-    ref = f" [{h['ref']}]" if h.get("ref", "").strip() else ""
+def _cite(p: dict, key: str) -> str:
+    key = (key or "").strip()
+    if not key:
+        return ""
+    return f"~\\cite{{{key}}}" if p["meta"].get("latex_mode") else f" [{key}]"
+
+
+def draft_history_paragraph(h: dict, p: dict | None = None) -> str:
+    ref = _cite(p, h.get("ref", "")) if p else (
+        f" [{h['ref']}]" if h.get("ref", "").strip() else "")
     parts = []
     if h.get("trick", "").strip():
         parts.append(sentence(f"In{ref or ' earlier work'}, "

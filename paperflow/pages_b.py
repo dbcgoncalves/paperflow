@@ -301,7 +301,7 @@ class IntroPage(Page):
 
     def draft_hist(self):
         if self.binder.item is not None:
-            _set_emit(self.hist_text, D.draft_history_paragraph(self.binder.item))
+            _set_emit(self.hist_text, D.draft_history_paragraph(self.binder.item, self.m))
 
     def draft_last(self):
         t = D.draft_last_paragraph(self.m)
@@ -340,7 +340,7 @@ class ManuscriptPage(Page):
         pane.add(left, weight=2)
         pane.add(mid, weight=6)
         pane.add(right, weight=3)
-        self.fix_sash(pane, 0.21, 0.73)
+        self.fix_sash(pane, 0.19, 0.66)
 
         fr, self.tree = make_tree(left, [("h", "Section"), ("w", "Words")],
                                   [115, 58], height=12, stretch_col="h")
@@ -362,31 +362,128 @@ class ManuscriptPage(Page):
         self.editor.pack(fill="both", expand=True, pady=(6, 0))
         self.binder.bind(self.editor, "text")
 
-        tk.Label(right, text="Slides that grow into this section",
-                 bg=COL["bg"], font="PF.body_b",
-                 anchor="w").pack(fill="x")
-        box, self.slide_list = make_list(right, height=6)
+        self.tab = RadioField(right, "", [("slides", "Slides"),
+                                          ("figures", "Figures"),
+                                          ("refs", "References")])
+        self.tab.pack(anchor="w", pady=(0, 8))
+        self.tab.on_change = self._show_tab
+        self.tabs = {k: tk.Frame(right, bg=COL["bg"])
+                     for k in ("slides", "figures", "refs")}
+
+        t = self.tabs["slides"]
+        tk.Label(t, text="Slides that grow into this section",
+                 bg=COL["bg"], font="PF.body_b", anchor="w").pack(fill="x")
+        box, self.slide_list = make_list(t, height=6)
         box.pack(fill="x", pady=(4, 0))
         self.slide_list.bind("<<ListboxSelect>>", self.show_slide)
-        self.slide_view = TextField(right, height=8, readonly=True,
-                                    stretch=True)
+        self.slide_view = TextField(t, height=8, readonly=True, stretch=True)
         self.slide_view.pack(fill="both", expand=True, pady=4)
-        button_row(right, [("Insert scaffold at cursor", self.insert_scaffold,
-                            "primary")])
-        self.reimport_row = button_row(right, [
+        button_row(t, [("Insert scaffold at cursor", self.insert_scaffold,
+                        "primary")])
+        self.reimport_row = button_row(t, [
             ("Re-import from stage 5/6", self.reimport)])
-        tk.Label(right, text="Figures", bg=COL["bg"],
-                 font="PF.body_b", anchor="w").pack(
-            fill="x", pady=(10, 0))
-        box, self.fig_list = make_list(right, height=4)
-        box.pack(fill="x", pady=(4, 0))
-        button_row(right, [("Insert 'Fig. N'", self.insert_figref),
-                           ("Insert description", self.insert_figdesc)])
+
+        t = self.tabs["figures"]
+        tk.Label(t, text="Figures", bg=COL["bg"], font="PF.body_b",
+                 anchor="w").pack(fill="x")
+        box, self.fig_list = make_list(t, height=8)
+        box.pack(fill="both", expand=True, pady=(4, 0))
+        button_row(t, [("Insert 'Fig. N'", self.insert_figref),
+                       ("Insert description", self.insert_figdesc)])
+
+        t = self.tabs["refs"]
+        self.ref_search = LineField(t, placeholder="Search author, title, year\u2026")
+        self.ref_search.pack(fill="x")
+        self.ref_search.on_change = lambda v: self._fill_refs()
+        box, self.ref_list = make_list(t, height=10)
+        self.ref_list.configure(selectmode="extended")
+        box.pack(fill="both", expand=True, pady=(6, 0))
+        self.ref_list.bind("<Double-Button-1>", lambda e: self.insert_cite())
+        self.ref_info = WrapLabel(t, "", bg=COL["bg"], fg=COL["muted"],
+                                  font="PF.caption")
+        self.ref_info.pack(fill="x", pady=(4, 0))
+        button_row(t, [("Insert \\cite{}", self.insert_cite, "primary")])
+        self._refs = []
+        self.tab.set("slides")
+        self._show_tab("slides")
+        self._hl_job = None
+        self.editor.text.bind("<<Modified>>", lambda e: self._schedule_hl(),
+                              add="+")
         self.binder.load(None)
         self._slides = []
 
     def secs(self):
         return self.m["sections"]
+
+    # ---------------------------------------------------------- tabs, refs
+    def _show_tab(self, key):
+        for k, f in self.tabs.items():
+            f.pack_forget()
+        self.tabs[key].pack(fill="both", expand=True)
+
+    def _fill_refs(self):
+        from . import latex as L
+        q = self.ref_search.get().strip().lower()
+        ents = L.bib_entries(self.m)
+        self._refs = [e for e in ents if not q or q in
+                      " ".join([e["key"], e["author"], e["title"], e["year"],
+                                e["journal"]]).lower()]
+        self.ref_list.delete(0, "end")
+        for e in self._refs:
+            who = L.first_author(e).split(" ")[-1] if e["author"] else e["key"]
+            self.ref_list.insert("end", f"{who} {e['year']}: {e['title'][:70]}")
+        if not ents:
+            self.ref_info.configure(text="No bibliography yet: attach your "
+                                    ".bib on the Project page (LaTeX card).")
+        elif not L.is_latex(self.m):
+            self.ref_info.configure(text="Switch the paper to LaTeX on the "
+                                    "Project page to insert \\cite{} commands.")
+        else:
+            self.ref_info.configure(text=f"{len(ents)} references. Select one "
+                                    "or more (Cmd/Ctrl-click) and insert.")
+
+    def insert_cite(self):
+        from . import latex as L
+        sel = self.ref_list.curselection()
+        if not sel or self.binder.item is None:
+            return
+        if not L.is_latex(self.m):
+            if not messagebox.askyesno(
+                    "LaTeX", "Citations need the LaTeX mode. Switch this paper "
+                    "to LaTeX now?"):
+                return
+            self.m["meta"]["latex_mode"] = True
+            self.app.changed()
+            self._fill_refs()
+        keys = ",".join(self._refs[i]["key"] for i in sel)
+        self.editor.text.insert("insert", f"~\\cite{{{keys}}}")
+        self.editor.text.focus_set()
+
+    # ---------------------------------------------------------- highlighting
+    def _schedule_hl(self):
+        if self._hl_job:
+            self.after_cancel(self._hl_job)
+        self._hl_job = self.after(250, self._highlight)
+
+    def _highlight(self):
+        import re as _re
+        self._hl_job = None
+        t = self.editor.text
+        for tag in ("cmd", "math", "comment", "cite"):
+            t.tag_remove(tag, "1.0", "end")
+        if not self.m["meta"].get("latex_mode"):
+            return
+        t.tag_configure("cmd", foreground=COL["accent"])
+        t.tag_configure("cite", foreground=COL["ok"])
+        t.tag_configure("math", foreground=COL["purple"])
+        t.tag_configure("comment", foreground=COL["tertiary"])
+        text = t.get("1.0", "end-1c")
+        for pat, tag in ((r"\\[a-zA-Z]+\*?", "cmd"),
+                         (r"\\(cite[pt]?|ref|eqref)\{[^}]*\}", "cite"),
+                         (r"(?<!\\)\$[^$]*(?<!\\)\$", "math"),
+                         (r"(?<!\\)%.*", "comment")):
+            for mm in _re.finditer(pat, text):
+                t.tag_add(tag, f"1.0+{mm.start()}c", f"1.0+{mm.end()}c")
 
     def on_refresh(self, select=None):
         cur = select if select is not None else (
@@ -398,6 +495,7 @@ class ManuscriptPage(Page):
         self.fig_list.delete(0, "end")
         for i, f in enumerate(self.m["figures"], 1):
             self.fig_list.insert("end", f"Fig. {i}: {f['title']}")
+        self._fill_refs()
         keys = [s["key"] for s in self.secs()]
         if cur not in keys and keys:
             cur = keys[0]
@@ -418,6 +516,7 @@ class ManuscriptPage(Page):
         item = next((s for s in self.secs() if sel and s["key"] == sel[0]), None)
         if item is not self.binder.item:
             self.binder.load(item)
+            self._schedule_hl()
         self.slide_list.delete(0, "end")
         self._slides = [s for s in self.m["slides"]
                         if item and s.get("section") == item["key"]]
@@ -1055,6 +1154,8 @@ class SubmissionPage(Page):
         self.bind_path(f, "submission.reviewers")
 
         c = card(self.body, "Export")
+        button_row(c, [("Overleaf package (.zip)",
+                        lambda: self.app.export("overleaf"), "primary")])
         button_row(c, [("Manuscript (.docx)", lambda: self.app.export("docx")),
                        ("Manuscript (.tex)", lambda: self.app.export("tex")),
                        ("Manuscript (.md)", lambda: self.app.export("md"))])

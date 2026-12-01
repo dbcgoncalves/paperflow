@@ -3,6 +3,7 @@ title, slides."""
 from __future__ import annotations
 
 import datetime as _dt
+import os
 import tkinter as tk
 from tkinter import filedialog, ttk
 
@@ -178,6 +179,8 @@ class DashboardPage(Page):
         notes.pack(fill="x", pady=4)
         self.bind_path(notes, "meta.notes")
 
+        self._latex_card()
+
         pc = card(self.body, "Progress", "Click a stage to open it.")
         top = tk.Frame(pc, bg=COL["card"])
         top.pack(fill="x", pady=(0, 10))
@@ -209,7 +212,94 @@ class DashboardPage(Page):
             "checklist, co-author feedback, journal checklist, cover letter."),
             bg=COL["card"]).pack(fill="x")
 
+    # ------------------------------------------------------------- LaTeX
+    def _latex_card(self):
+        from . import latex as L
+        c = card(self.body, "LaTeX & Overleaf",
+                 "Write in LaTeX ($\\mu_0 H$, \\SI{200}{Oe}, \\cite{key}, "
+                 "\\ref{fig:1}) and export a .zip that you upload to Overleaf "
+                 "with New Project > Upload Project.")
+        mode = RadioField(c, "Text is", [("plain", "Plain text"),
+                                         ("latex", "LaTeX")])
+        mode.pack(anchor="w", pady=(0, 8))
+        mode.on_change = self._set_mode
+        self._mode = mode
+        tpl = ComboField(c, "Journal template", L.TEMPLATES)
+        tpl.pack(fill="x", pady=4)
+        self.bind_path(tpl, "meta.latex_template")
+        tk.Label(c, text="Bibliography (.bib)", bg=COL["card"], fg=COL["text"],
+                 font="PF.body_b", anchor="w").pack(fill="x", pady=(8, 0))
+        self.bib_lbl = WrapLabel(c, "", bg=COL["card"], fg=COL["muted"],
+                                 font="PF.callout")
+        self.bib_lbl.pack(fill="x")
+        button_row(c, [("Choose .bib file\u2026", self.choose_bib),
+                       ("Paste from Overleaf\u2026", self.paste_bib),
+                       ("Remove", self.remove_bib, "subtle")])
+        button_row(c, [("Export for Overleaf (.zip)",
+                        lambda: self.app.export("overleaf"), "primary"),
+                       ("Export main.tex", lambda: self.app.export("tex"))])
+
+    def _set_mode(self, v):
+        self.m["meta"]["latex_mode"] = (v == "latex")
+        self.app.changed()
+
+    def _refresh_bib(self):
+        from . import latex as L
+        b = self.m["bib"]
+        n = len(L.bib_entries(self.m))
+        if not b.get("content", "").strip():
+            self.bib_lbl.configure(text="No bibliography attached. In Overleaf: "
+                                   "open refs.bib, select all, copy, then "
+                                   "'Paste from Overleaf'.")
+        else:
+            src = (os.path.basename(b["path"]) + " (re-read on every export)"
+                   if b.get("path") else "pasted text")
+            self.bib_lbl.configure(text=f"{n} references from {src}.")
+
+    def choose_bib(self):
+        from tkinter import filedialog
+        p = filedialog.askopenfilename(parent=self.winfo_toplevel(),
+                                       filetypes=[("BibTeX", "*.bib"),
+                                                  ("All", "*.*")])
+        if p:
+            self.m["bib"]["path"] = p
+            from . import latex as L
+            L.bib_text(self.m)
+            self.app.changed()
+            self._refresh_bib()
+
+    def paste_bib(self):
+        top = tk.Toplevel(self)
+        top.title("Paste the .bib from Overleaf")
+        top.configure(bg=COL["bg"])
+        top.geometry("640x520")
+        top.transient(self.winfo_toplevel())
+        tk.Label(top, text="Paste the contents of your .bib file",
+                 bg=COL["bg"], font="PF.title3").pack(fill="x", padx=18,
+                                                       pady=(16, 6))
+        f = TextField(top, height=18, stretch=True, font="PF.callout")
+        f.pack(fill="both", expand=True, padx=18)
+        f.set(self.m["bib"].get("content", "") if not self.m["bib"].get("path")
+              else "")
+
+        def ok():
+            self.m["bib"] = {"path": "", "content": f.get()}
+            self.app.changed()
+            self._refresh_bib()
+            top.destroy()
+        row = tk.Frame(top, bg=COL["bg"])
+        row.pack(fill="x", padx=18, pady=12)
+        button(row, "Use this bibliography", ok, "primary").pack(side="right")
+        button(row, "Cancel", top.destroy).pack(side="right", padx=8)
+
+    def remove_bib(self):
+        self.m["bib"] = {"path": "", "content": ""}
+        self.app.changed()
+        self._refresh_bib()
+
     def on_refresh(self):
+        self._mode.set("latex" if self.m["meta"].get("latex_mode") else "plain")
+        self._refresh_bib()
         for w in self.prog_frame.winfo_children():
             w.destroy()
         prog = C.stage_progress(self.m)
@@ -632,7 +722,8 @@ class TitlePage(Page):
             self.bind_path(f, f"conventional.{k}")
             if k == "problem":
                 self.conv_problem = f
-        button_row(c, [("Copy my solved Problem here", self.copy_problem)])
+        button_row(c, [("Fill from my .bib\u2026", self.fill_from_bib),
+                       ("Copy my solved Problem here", self.copy_problem)])
 
     def on_refresh(self):
         tp = self.m["three_point"]
@@ -660,6 +751,25 @@ class TitlePage(Page):
             return
         self.topic.set(t)
         self.topic._emit(t)
+
+    def fill_from_bib(self):
+        from . import latex as L
+        ents = L.bib_entries(self.m)
+        if not ents:
+            messagebox.showinfo("PaperFlow", "Attach your .bib first (Project "
+                                "page, LaTeX & Overleaf card).")
+            return
+        e = choose_bib_entry(self.winfo_toplevel(), ents)
+        if not e:
+            return
+        cv = self.m["conventional"]
+        month = (e.get("month") or "").strip().capitalize()
+        cv.update(first_author=L.first_author(e),
+                  title_start=" ".join(e["title"].split()[:6]) + " ...",
+                  venue=e["journal"], date=f"{month} {e['year']}".strip(),
+                  ref_key=e["key"])
+        self.app.changed()
+        self.refresh()
 
     def copy_problem(self):
         pr = self.m["three_point"]["problem"]
@@ -906,3 +1016,47 @@ class SlidesPage(Page):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(slides_markdown(self.m))
             self.app.status(f"Slide outline exported to {path}")
+
+
+def choose_bib_entry(parent, entries):
+    """Small searchable chooser for one BibTeX entry."""
+    from . import latex as L
+    top = tk.Toplevel(parent)
+    top.title("Choose a reference")
+    top.configure(bg=COL["bg"])
+    top.geometry("620x480")
+    top.transient(parent)
+    tk.Label(top, text="Choose the most relevant conventional work",
+             bg=COL["bg"], font="PF.title3").pack(fill="x", padx=18,
+                                                   pady=(16, 6))
+    search = LineField(top, placeholder="Search author, title, year\u2026")
+    search.pack(fill="x", padx=18)
+    box, lb = make_list(top, height=12)
+    box.pack(fill="both", expand=True, padx=18, pady=8)
+    shown = []
+
+    def fill(*_):
+        q = search.get().strip().lower()
+        shown[:] = [e for e in entries if not q or q in
+                    " ".join([e["key"], e["author"], e["title"],
+                              e["year"]]).lower()]
+        lb.delete(0, "end")
+        for e in shown:
+            lb.insert("end", f"{L.first_author(e)} ({e['year']}): {e['title']}")
+    search.on_change = fill
+    fill()
+    res = {"e": None}
+
+    def ok(_e=None):
+        sel = lb.curselection()
+        if sel:
+            res["e"] = shown[sel[0]]
+        top.destroy()
+    lb.bind("<Double-Button-1>", ok)
+    row = tk.Frame(top, bg=COL["bg"])
+    row.pack(fill="x", padx=18, pady=(0, 14))
+    button(row, "Use this reference", ok, "primary").pack(side="right")
+    button(row, "Cancel", top.destroy).pack(side="right", padx=8)
+    top.grab_set()
+    parent.wait_window(top)
+    return res["e"]
