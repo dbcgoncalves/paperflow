@@ -1,0 +1,319 @@
+{
+  "schema": 1,
+  "created": "2026-12-01T17:09:43",
+  "modified": "2026-12-01T17:09:43",
+  "meta": {
+    "working_title": "Uniform GaN film growth by MOCVD",
+    "authors": "S. Nakamura (example)",
+    "affiliations": "(Worked example from the lecture)",
+    "corresponding": "",
+    "journal": "Applied Physics Letters",
+    "article_type": "Letter",
+    "abstract_word_limit": "100",
+    "word_limit": "",
+    "deadline": "2027-03-01",
+    "status": "Logic design",
+    "submitted_on": "",
+    "notes": ""
+  },
+  "three_point": {
+    "superiority": "Uniform crystal film over a whole 2-inch wafer, unlike the angled-substrate reactor",
+    "single_word": "Uniformity",
+    "value": "Uniform blue LD crystal deposition",
+    "value_kind": "Better performance (accuracy, stability, ...)",
+    "trick": "Pressing gas for reactant gas control",
+    "trick_kind": "New process",
+    "problem": "Non-uniform blue LD crystal deposition",
+    "problem_negated": "No uniform blue LD crystal deposition",
+    "problem_positive": "Non-uniform blue LD crystal deposition",
+    "checks": {},
+    "history": [
+      {
+        "time": "2026-12-01 10:00",
+        "value": "High-quality GaN film",
+        "trick": "Two-flow MOCVD",
+        "problem": "Poor film",
+        "note": "first try - too vague"
+      }
+    ]
+  },
+  "logic": {
+    "expectation": "Uniform blue LD crystal deposition",
+    "cause": "Gas diffusion",
+    "effect": "Poor gas-substrate contact",
+    "reality": "Non-uniform blue LD crystal deposition",
+    "value": "Uniform blue LD crystal deposition",
+    "trick": "Pressing gas",
+    "antieffect": "Good gas-substrate contact",
+    "problem": "Non-uniform blue LD crystal deposition"
+  },
+  "title": {
+    "conjunction": "with",
+    "F": "Uniform blue LD crystal deposition with reactant gas control by pressing gas",
+    "G": "",
+    "chosen": "F",
+    "verb": "proposes",
+    "topic_sentence": "This paper proposes uniform blue LD crystal deposition with reactant gas control by pressing gas."
+  },
+  "conventional": {
+    "first_author": "H. Amano",
+    "title_start": "Metalorganic vapor phase ...",
+    "venue": "Appl. Phys. Lett.",
+    "date": "Feb. 1986",
+    "value": "High-quality GaN crystal deposition",
+    "trick": "Angled substrate and delivery tube for the reactant gas",
+    "problem": "Non-uniform blue LD crystal deposition",
+    "ref_key": "1"
+  },
+  "slides": [
+    {
+      "id": "4476e993",
+      "role": "background",
+      "title": "Background",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "introduction"
+    },
+    {
+      "id": "9f2255b7",
+      "role": "most_relevant",
+      "title": "Most relevant research",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "conventional"
+    },
+    {
+      "id": "d6386dd1",
+      "role": "problem",
+      "title": "Problem of the most relevant research",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "conventional"
+    },
+    {
+      "id": "86921300",
+      "role": "trick",
+      "title": "Proposed trick and rationale",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "proposed"
+    },
+    {
+      "id": "7df579d2",
+      "role": "trick_detail",
+      "title": "Trick details (1)",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "proposed"
+    },
+    {
+      "id": "39e5519f",
+      "role": "trick_detail",
+      "title": "Trick details (2)",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "proposed"
+    },
+    {
+      "id": "9a32d8d5",
+      "role": "evaluation",
+      "title": "Evaluation conditions",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "evaluation"
+    },
+    {
+      "id": "59ffef8f",
+      "role": "evaluation",
+      "title": "Evaluation results (1)",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "evaluation"
+    },
+    {
+      "id": "b8d488b7",
+      "role": "evaluation",
+      "title": "Evaluation results (2)",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "evaluation"
+    },
+    {
+      "id": "3f204d20",
+      "role": "conclusion",
+      "title": "Conclusion",
+      "message": "",
+      "content": "",
+      "figures": "",
+      "status": "to do",
+      "section": "conclusion"
+    }
+  ],
+  "abstract": {
+    "topic": "This paper proposes uniform blue LD crystal deposition with reactant gas control by pressing gas.",
+    "ae_trick": "A perpendicular flow of pressing gas",
+    "ae_verb": "ensures",
+    "ae_effect": "contact between the reactant gas and the substrate",
+    "trick_effect": "A perpendicular flow of pressing gas ensures contact between the reactant gas and the substrate.",
+    "trick_details": "A second, inactive gas flow perpendicular to the substrate bends the parallel reactant-gas flow towards the substrate, so that the reactant gas no longer diffuses before reaching it.",
+    "ev_conditions": "For GaN grown directly on a 2-in. sapphire substrate",
+    "ev_results": "the film is uniform with a carrier concentration of 1e18 cm^-3 and a Hall mobility of 200 cm^2/Vs",
+    "ev_comparison": "the highest reported for MOCVD-grown GaN on sapphire",
+    "evaluation": "For GaN grown directly on a 2-in. sapphire substrate, the film is uniform with a carrier concentration of 1e18 cm^-3 and a Hall mobility of 200 cm^2/Vs, the highest reported for MOCVD-grown GaN on sapphire."
+  },
+  "intro": {
+    "applications": "Blue light sources enable full-colour displays, white lighting and high-density optical storage.",
+    "history": [],
+    "most_relevant": "H. Amano et al. [1] proposed angled substrate and delivery tube for the reactant gas. It achieves high-quality GaN crystal deposition. However, it still suffers from non-uniform blue LD crystal deposition.",
+    "last_paragraph": "This paper proposes uniform blue LD crystal deposition with reactant gas control by pressing gas. A perpendicular flow of pressing gas ensures contact between the reactant gas and the substrate. Section 2 describes the most relevant conventional technology and its problem. Section 3 presents the proposed pressing gas for reactant gas control. Section 4 shows evaluation results. Section 5 concludes the paper."
+  },
+  "sections": [
+    {
+      "key": "abstract",
+      "heading": "Abstract",
+      "text": ""
+    },
+    {
+      "key": "introduction",
+      "heading": "Introduction",
+      "text": ""
+    },
+    {
+      "key": "conventional",
+      "heading": "Conventional Technology",
+      "text": ""
+    },
+    {
+      "key": "proposed",
+      "heading": "Proposed Technology",
+      "text": ""
+    },
+    {
+      "key": "evaluation",
+      "heading": "Evaluations",
+      "text": ""
+    },
+    {
+      "key": "conclusion",
+      "heading": "Conclusion",
+      "text": ""
+    }
+  ],
+  "figures": [
+    {
+      "id": "496c06f6",
+      "title": "Carrier concentration and Hall mobility vs. growth condition",
+      "slide_id": "",
+      "purpose": "Compare by numbers",
+      "data_nature": "Relative values between methods",
+      "chart_type": "Bar chart",
+      "message": "The pressing-gas reactor gives the highest mobility of all MOCVD GaN films on sapphire",
+      "clear_at_glance": "yes",
+      "extra": "",
+      "description": "",
+      "file": "",
+      "position": "top",
+      "checks": {}
+    }
+  ],
+  "glossary": [
+    {
+      "term": "pressing gas",
+      "definition": "inactive gas flowing perpendicular to the substrate",
+      "avoid": "sub-flow, push gas"
+    }
+  ],
+  "review": {
+    "checks": {},
+    "rounds": []
+  },
+  "submission": {
+    "checklist": [
+      {
+        "item": "Read the journal's guide for authors (scope, article type, format)",
+        "done": false
+      },
+      {
+        "item": "Abstract within the word limit",
+        "done": false
+      },
+      {
+        "item": "Manuscript within the page/word limit",
+        "done": false
+      },
+      {
+        "item": "Title is Value + conjunction + Trick (or an improved variant)",
+        "done": false
+      },
+      {
+        "item": "References complete and in the journal's style",
+        "done": false
+      },
+      {
+        "item": "Figures at final size, fonts ≥ body text, vector or ≥ 300 dpi",
+        "done": false
+      },
+      {
+        "item": "Figure captions and in-text descriptions checked",
+        "done": false
+      },
+      {
+        "item": "Units, symbols and abbreviations defined at first use",
+        "done": false
+      },
+      {
+        "item": "All co-authors have read and approved the final version",
+        "done": false
+      },
+      {
+        "item": "Author contributions / funding / acknowledgements",
+        "done": false
+      },
+      {
+        "item": "Data availability and conflict-of-interest statements",
+        "done": false
+      },
+      {
+        "item": "Supplementary material prepared",
+        "done": false
+      },
+      {
+        "item": "Cover letter written",
+        "done": false
+      },
+      {
+        "item": "Highlights / graphical abstract (if required)",
+        "done": false
+      },
+      {
+        "item": "Suggested reviewers (if required)",
+        "done": false
+      },
+      {
+        "item": "Final proofreading (spelling, consistent terminology)",
+        "done": false
+      }
+    ],
+    "highlights": "",
+    "cover_letter": "",
+    "reviewers": ""
+  }
+}

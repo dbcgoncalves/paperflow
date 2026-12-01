@@ -1,0 +1,98 @@
+# PaperFlow
+
+A desktop app that takes a manuscript from the first idea to submission,
+following A. K. Sugiyama's *Easy and Lazy Technical Writing* method
+(IEEE SPS Distinguished Lecture): **logic design → slides → paper**.
+
+The interface follows macOS conventions: a sidebar like System Settings with a
+progress ring for each stage, grouped rounded cards, capsule buttons, pop-up
+menus, segmented controls and scrollbars that only appear when needed. On a
+Mac it uses the system font (SF Pro) and the native list and scrollbar style.
+
+## Run it
+
+Requires Python 3.10+ with Tkinter (included in the python.org installers; the Python built into macOS is too old).
+
+```bash
+python run_paperflow.py      # opens the Library
+# In the Library: "Add the Worked Example" shows a fully worked paper
+```
+
+Optional, for Word and PowerPoint export:
+
+```bash
+pip install python-docx python-pptx
+```
+
+On macOS with Homebrew Python, Tkinter comes from `brew install python-tk`.
+On Debian/Ubuntu: `sudo apt install python3-tk`.
+
+## The stages (left sidebar)
+
+| # | Stage | What you do |
+|---|-------|-------------|
+| – | Project | Journal, limits, target date, status. Progress of every stage. |
+| 1 | 3-Point Analysis | Value / Trick / Problem as short noun phrases; D = Value + "no", E without "no"; check sheet with automatic hints; paired antonyms; **snapshots** for the spiral iteration. |
+| 2 | Logical Structure | Forward (Expectation, Cause, Effect, Reality) and backward (Value, Trick, antiEffect, Problem) triangles, drawn as a live diagram (exportable as .eps). |
+| 3 | Title & Conventional Work | Title F = Value + conjunction + Trick (or variant G); topic sentence "This paper proposes …"; the single most relevant prior work. |
+| 4 | Slide First | 10-slide plan with roles; **Next to prepare** walks the order (conclusion → trick details → trick → problem → most relevant work → evaluation → background); each slide maps to a paper section; export to .pptx (all fonts ≥ 24 pt). |
+| 5 | Abstract | Four pieces: topic sentence, Trick + verb + Effect, ≤ 2 sentences of details, one evaluation sentence with numbers and a comparison. Live word count against the limit. |
+| 6 | Introduction | Built backwards: most relevant work → research history (V/T/P per paragraph) → paragraph 1 (applications) → last paragraph (topic sentence + section roadmap). Assembles into the manuscript. |
+| 7 | Grow Slides into Paper | Section editor; the slides mapped to each section sit beside it, and **Insert scaffold** turns a slide's message into the paragraph's topic sentence and its bullets into `[notes]` to expand. |
+| 8 | Figures | Table-or-graph decision, chart-type recommendation, the figure's message, drafted in-text description, figure check sheet, and a Matplotlib style file sized for the final print width. |
+| 9 | Terminology | One word per concept; lists forbidden synonyms and finds them in the manuscript. |
+| 10 | Review | Automatic checks (missing pieces, abstract opening with the problem, no numbers in the evaluation, figures never cited, Value missing from the title/conclusion, word limits, forbidden synonyms…), reviewer's-eye checklist, and a feedback log for co-authors. |
+| 11 | Submission | Journal checklist, highlights and cover letter drafted from the logic design, exports (.docx, .tex, .md, .pptx, logic-design report). |
+
+The "Draft" / "Compose" buttons fill in templates built from the logic
+design. They are there to keep the wording of the Value, Trick and Problem
+the same everywhere in the paper. Edit what they produce before you use it.
+
+## Updates
+
+Install once with `git clone` (see below). Every time PaperFlow opens, it
+checks GitHub in the background; when there is a newer version, the
+Library shows a banner with **Update and Restart**. Help > Check for
+Updates does the same on demand. Updates only replace the program files:
+your papers are in the library folder and are never touched.
+
+```bash
+cd ~/Documents
+git clone https://github.com/dbcgoncalves/paperflow.git PaperFlow
+cd PaperFlow
+python3.15 run_paperflow.py
+```
+
+## Library: many papers at once
+
+PaperFlow opens on the **Library**, which lists every paper you have
+started. Each paper is a card showing its status, journal, progress ring,
+deadline and when it was last edited.
+
+- **Filters** in the sidebar: All Papers, In Progress, Submitted (submitted,
+  under review, revision), Accepted, Archived. Archived papers are hidden
+  from "All Papers" but are never deleted.
+- **Search** by title, journal, authors, Value or Trick.
+- **Quick Look** (right panel): select a card to see its Value, Trick,
+  Problem, abstract and dates without opening it.
+- **Open several papers at the same time**: each opens in its own window.
+  Switch with the Window menu, or go back with "‹ Library" (Ctrl/Cmd+L).
+- **Duplicate** a paper to start a new one from an old logic design,
+  **Archive** finished ones, **Trash** moves a file to the library's
+  `.Trash` folder (restorable).
+- **Import from another paper**: the Terminology stage can copy the
+  glossary of any other paper in the library.
+
+## Files
+
+Papers are saved **automatically** (1.5 s after you stop typing) as
+`*.paper.json` files in the library folder, by default
+`~/Documents/PaperFlow Library`. Change it with "Change…" in the Library
+sidebar (e.g. to iCloud Drive or OneDrive to sync and back up). The previous
+version of each file is kept in the hidden `.backups` folder. "Import
+Paper File…" copies a `.paper.json` from anywhere into the library.
+
+## Credits
+
+The writing method is © Akihiko K. Sugiyama. This tool puts his method into
+software and summarises it in its own words. Read the original lecture.
