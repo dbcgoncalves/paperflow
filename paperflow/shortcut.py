@@ -33,11 +33,31 @@ def _python() -> str:
     return str(exe)
 
 
+LAUNCHER_VERSION = "2"   # bump when the macOS launcher changes
+
+
+def _framework_app_binary() -> Path | None:
+    """The GUI binary of a framework Python (python.org or Homebrew):
+    .../Python.framework/Versions/X.Y/Resources/Python.app/Contents/MacOS/Python"""
+    for base in (sys.base_prefix, sys.prefix):
+        p = Path(base) / "Resources" / "Python.app" / "Contents" / "MacOS" / "Python"
+        if p.exists():
+            return p
+    return None
+
+
 def _mac_app(dest: Path) -> Path:
+    """<APP_NAME>.app that runs as its own application.
+
+    A copy of Python's GUI binary lives inside the bundle and the launcher
+    execs it, so macOS, the Dock, Cmd-Tab and window managers such as
+    DockDoor see one app named APP_NAME (not "Python") owning the windows.
+    """
     app = dest / f"{APP_NAME}.app"
     if app.exists():
         shutil.rmtree(app)
-    (app / "Contents" / "MacOS").mkdir(parents=True)
+    macos = app / "Contents" / "MacOS"
+    macos.mkdir(parents=True)
     (app / "Contents" / "Resources").mkdir(parents=True)
     shutil.copy2(ASSETS / f"{APP_NAME}.icns",
                  app / "Contents" / "Resources" / f"{APP_NAME}.icns")
@@ -53,18 +73,64 @@ def _mac_app(dest: Path) -> Path:
             "CFBundleIconFile": APP_NAME,
             "LSMinimumSystemVersion": "11.0",
             "NSHighResolutionCapable": True,
+            "NSSupportsAutomaticGraphicsSwitching": True,
         }, fh)
-    launcher = app / "Contents" / "MacOS" / APP_NAME
+    engine = f"{APP_ID}-python"
+    src = _framework_app_binary()
+    if src is not None:
+        shutil.copy2(src, macos / engine)
+        (macos / engine).chmod(0o755)
+        try:  # fresh ad-hoc signature for the copy (macOS has codesign)
+            subprocess.run(["codesign", "--force", "--sign", "-",
+                            str(macos / engine)], capture_output=True,
+                           check=False, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        run_line = f'exec "$DIR/{engine}" "{RUN}" "${{ARGS[@]}}"\n'
+    else:  # not a framework Python: fall back to the interpreter itself
+        run_line = (f'PY="{_python()}"\n'
+                    '[ -x "$PY" ] || PY="$(command -v python3.15 || '
+                    'command -v python3)"\n'
+                    f'exec "$PY" "{RUN}" "${{ARGS[@]}}"\n')
+    launcher = macos / APP_NAME
     launcher.write_text(
         "#!/bin/bash\n"
-        f"# Starts {APP_NAME} from its program folder (kept up to date by git).\n"
+        f"# {APP_NAME} launcher v{LAUNCHER_VERSION}: starts the program folder\n"
+        "# kept up to date by git, as its own app (name and icon).\n"
+        'DIR="$(cd "$(dirname "$0")" && pwd)"\n'
         f'cd "{APP_DIR}"\n'
-        f'PY="{_python()}"\n'
-        '[ -x "$PY" ] || PY="$(command -v python3.15 || command -v python3)"\n'
-        f'exec "$PY" "{RUN}" "$@"\n', encoding="utf-8")
+        "ARGS=()\n"
+        'for a in "$@"; do case "$a" in -psn_*) ;; *) ARGS+=("$a");; esac; done\n'
+        + run_line, encoding="utf-8")
     launcher.chmod(0o755)
-    subprocess.run(["touch", str(app)], check=False)  # refresh Finder's icon
+    try:
+        subprocess.run(["touch", str(app)], check=False)  # refresh Finder icon
+    except OSError:
+        pass
     return app
+
+
+def refresh_if_outdated() -> list[Path]:
+    """Rebuild existing macOS shortcuts made by an older launcher, so an
+    update also fixes the shortcut. Returns the shortcuts rebuilt."""
+    if sys.platform != "darwin":
+        return []
+    done = []
+    for folder in (Path.home() / "Desktop", Path.home() / "Applications"):
+        app = folder / f"{APP_NAME}.app"
+        launcher = app / "Contents" / "MacOS" / APP_NAME
+        if not launcher.exists():
+            continue
+        try:
+            text = launcher.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if f"launcher v{LAUNCHER_VERSION}" not in text or str(APP_DIR) not in text:
+            try:
+                done.append(_mac_app(folder))
+            except OSError:
+                pass
+    return done
 
 
 def _windows_lnk(desktop: Path) -> Path:

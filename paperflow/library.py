@@ -273,6 +273,22 @@ class LibraryWindow(tk.Tk):
             self.bind(f"<{MOD}-{key}>", lambda e, fn=fn: (fn(), "break")[1])
         self.refresh()
         self.after(1200, self.check_updates)
+        self.after(2500, self._refresh_shortcuts)
+
+    def _refresh_shortcuts(self):
+        """After an update, rebuild an old-style Mac shortcut so PaperFlow
+        runs as its own app (needed by the Dock and DockDoor)."""
+        from . import shortcut
+        try:
+            rebuilt = shortcut.refresh_if_outdated()
+        except Exception:  # noqa: BLE001
+            rebuilt = []
+        if rebuilt:
+            messagebox.showinfo(
+                "PaperFlow", "The PaperFlow shortcut was updated so that "
+                "macOS, the Dock and window tools such as DockDoor see "
+                "PaperFlow as its own app.\n\nQuit PaperFlow (Cmd+Q) and "
+                "open it again from the shortcut to use it.", parent=self)
 
     # ------------------------------------------------------------- updates
     def check_updates(self, manual=False):

@@ -77,6 +77,13 @@ and Launchpad and can be dragged to the Dock. On Windows it creates a
 desktop shortcut. The shortcut starts the program folder you installed
 with git, so it keeps working after every update.
 
+On a Mac the shortcut carries its own copy of Python's app engine, so
+PaperFlow runs as its own application: its name and icon in the Dock and in
+Cmd+Tab, and window tools such as DockDoor can preview, close and minimise
+its windows. Start PaperFlow from the shortcut (starting it from Terminal
+shows it as "Python"). Shortcuts made by older versions are rebuilt
+automatically on the next start.
+
 ## The Method (guide)
 
 **The Method** in the Library sidebar (also Help > The Method, and "Read
