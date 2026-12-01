@@ -33,9 +33,9 @@ def _init_fonts(root):
     if _FONTS:
         return
     fams = set(tkfont.families(root))
-    fam = next((f for f in ("Times New Roman", "Times", "STIX Two Text",
-                            "Georgia", "Nimbus Roman", "Liberation Serif",
-                            "DejaVu Serif") if f in fams), "Times")
+    fam = next((f for f in ("Arial", "Helvetica", "Helvetica Neue",
+                            "Liberation Sans", "Arimo", "DejaVu Sans")
+                if f in fams), "Arial")
     spec = {"title": (19, "bold", "roman"), "author": (12, "normal", "roman"),
             "aff": (10.5, "normal", "italic"), "abs": (11, "normal", "roman"),
             "h1": (12, "bold", "roman"), "body": (12.5, "normal", "roman"),
@@ -56,7 +56,15 @@ def _load_mpl_async():
     def work():
         try:
             import matplotlib
-            matplotlib.rcParams["mathtext.fontset"] = "stix"  # Times-like
+            from matplotlib import font_manager
+            try:  # maths in Arial, to match the text
+                font_manager.findfont("Arial", fallback_to_default=False)
+                matplotlib.rcParams.update({
+                    "mathtext.fontset": "custom", "mathtext.rm": "Arial",
+                    "mathtext.it": "Arial:italic", "mathtext.bf": "Arial:bold",
+                    "mathtext.sf": "Arial"})
+            except ValueError:  # no Arial: closest built-in sans-serif maths
+                matplotlib.rcParams["mathtext.fontset"] = "dejavusans"
             from matplotlib.mathtext import math_to_image  # noqa: F401
             _MPL["state"] = "ok"
         except Exception:  # noqa: BLE001
