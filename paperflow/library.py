@@ -230,6 +230,12 @@ class LibraryWindow(tk.Tk):
         self.minsize(980, 620)
         self.configure(bg=COL["bg"])
         init_theme(self)
+        try:  # app icon for every window (and the Dock on macOS)
+            self._icon = tk.PhotoImage(
+                file=str(Path(__file__).resolve().parent / "assets" / "icon.png"))
+            self.iconphoto(True, self._icon)
+        except tk.TclError:
+            pass
         self.windows: dict = {}          # path -> ProjectWindow
         self.filter, self.selected = "all", None
         self.entries: list = []
@@ -307,6 +313,20 @@ class LibraryWindow(tk.Tk):
         self.destroy()
         updater.restart()
 
+    def make_shortcut(self):
+        from . import shortcut
+        try:
+            made = shortcut.create()
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("PaperFlow", f"Could not create the shortcut:"
+                                 f"\n{exc}", parent=self)
+            return
+        where = "\n".join(str(p) for p in made)
+        extra = ("\n\nIt is also in your Applications folder, so you can find "
+                 "it with Spotlight or drag it to the Dock." if IS_MAC else "")
+        messagebox.showinfo("PaperFlow", "Shortcut created:\n" + where + extra,
+                            parent=self)
+
     def about(self):
         messagebox.showinfo(
             "About PaperFlow",
@@ -334,6 +354,9 @@ class LibraryWindow(tk.Tk):
         hm = tk.Menu(mb, tearoff=0)
         hm.add_command(label="Check for Updates\u2026",
                        command=lambda: self.check_updates(manual=True))
+        hm.add_command(label="Create Desktop Shortcut",
+                       command=self.make_shortcut)
+        hm.add_separator()
         hm.add_command(label="About PaperFlow", command=self.about)
         mb.add_cascade(label="Help", menu=hm)
         self.win_menu = tk.Menu(mb, tearoff=0, postcommand=self._fill_win_menu)

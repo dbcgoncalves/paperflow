@@ -324,6 +324,11 @@ class ProjectWindow(tk.Toplevel):
 def main(argv=None):
     from .library import LibraryWindow
     argv = sys.argv[1:] if argv is None else argv
+    if "--make-shortcut" in argv:
+        from . import shortcut
+        for p in shortcut.create():
+            print("Created", p)
+        return
     lib = LibraryWindow()
     if argv and os.path.exists(argv[0]):
         lib.open_paper(os.path.abspath(argv[0]))

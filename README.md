@@ -63,6 +63,20 @@ cd PaperFlow
 python3.15 run_paperflow.py
 ```
 
+## Desktop shortcut
+
+In the Library choose **Help > Create Desktop Shortcut**, or run once:
+
+```bash
+python3.15 run_paperflow.py --make-shortcut
+```
+
+On a Mac this puts **PaperFlow.app** (with the PaperFlow icon) on the
+Desktop and in your Applications folder, so it also appears in Spotlight
+and Launchpad and can be dragged to the Dock. On Windows it creates a
+desktop shortcut. The shortcut starts the program folder you installed
+with git, so it keeps working after every update.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have
