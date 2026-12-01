@@ -100,6 +100,8 @@ class ProjectWindow(tk.Toplevel):
         wm.configure(postcommand=lambda: self.library._fill_win_menu(wm))
         mb.add_cascade(label="Window", menu=wm)
         hm = tk.Menu(mb, tearoff=0)
+        hm.add_command(label="The Method (full guide)",
+                       command=lambda: self.read_method(self.current))
         hm.add_command(label="About the method", command=self.about)
         mb.add_cascade(label="Help", menu=hm)
         self.config(menu=mb)
@@ -197,6 +199,10 @@ class ProjectWindow(tk.Toplevel):
 
     def go_next(self):
         self.show(self.next_stage())
+
+    def read_method(self, stage=None):
+        from .method_guide import STAGE_CHAPTER
+        self.library.show_method(STAGE_CHAPTER.get(stage or "", None))
 
     def open_preview(self):
         from .preview import PreviewWindow

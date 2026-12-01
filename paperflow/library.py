@@ -354,6 +354,7 @@ class LibraryWindow(tk.Tk):
         hm = tk.Menu(mb, tearoff=0)
         hm.add_command(label="Check for Updates\u2026",
                        command=lambda: self.check_updates(manual=True))
+        hm.add_command(label="The Method", command=self.show_method)
         hm.add_command(label="Create Desktop Shortcut",
                        command=self.make_shortcut)
         hm.add_separator()
@@ -401,6 +402,13 @@ class LibraryWindow(tk.Tk):
                              lambda k=key: self.set_filter(k))
             it.pack(fill="x")
             self.nav[key] = it
+        tk.Label(side, text="Guide", bg=COL["side"], fg=COL["tertiary"],
+                 font="PF.caption_b", anchor="w").pack(fill="x", padx=20,
+                                                       pady=(12, 2))
+        it = SidebarItem(side, "The Method", "\u2726", "#30B0C7",
+                         lambda: self.show_method())
+        it.pack(fill="x")
+        self.nav["method"] = it
         tk.Frame(side, bg=COL["side"]).pack(fill="both", expand=True)
         tk.Label(side, text="LIBRARY FOLDER", bg=COL["side"],
                  fg=COL["tertiary"], font="PF.caption_b",
@@ -434,6 +442,7 @@ class LibraryWindow(tk.Tk):
         self.h_title.pack(fill="x")
         PillButton(hdr, "+  New Paper", self.new_paper, "primary").pack(
             side="right", anchor="s")
+        self.hdr_caption = txt.winfo_children()[0]
         self.search = LineField(hdr, width=28,
                                 placeholder="Search title, journal, value…")
         self.search.pack(side="right", padx=12, anchor="s")
@@ -443,6 +452,7 @@ class LibraryWindow(tk.Tk):
         self.banner_host.pack(fill="x")
         body = tk.Frame(main, bg=COL["bg"])
         body.pack(fill="both", expand=True)
+        self.body, self.main, self.method_view = body, main, None
         self.look_sf = ScrollFrame(body)
         self.look_sf.configure(width=380)
         self.look_sf.pack(side="right", fill="y", padx=(0, 0))
@@ -468,7 +478,11 @@ class LibraryWindow(tk.Tk):
             if "data" in e:
                 counts[category(e["data"])] += 1
         for k, it in self.nav.items():
-            it.update_state(k == self.filter, badge=counts[k] or "")
+            it.update_state(k == self.filter, badge=counts.get(k) or "")
+        if self.filter == "method":
+            self._show_method_view()
+            return
+        self._show_papers_view()
         self.h_title.configure(text=dict((k, l) for k, l, *_ in FILTERS)[self.filter])
         self._rebuild_cards()
 
@@ -641,6 +655,57 @@ class LibraryWindow(tk.Tk):
                    "subtle").pack(side="left")
 
     # ------------------------------------------------------------- actions
+    # ------------------------------------------------------------- method
+    def show_method(self, chapter=None):
+        self.deiconify()
+        self.lift()
+        self.filter = "method"
+        self.refresh()
+        if chapter:
+            self.after(150, lambda: self.method_view.goto(chapter))
+
+    def _show_method_view(self):
+        from .method_guide import MethodView
+        self.h_title.configure(text="The Method")
+        self.hdr_caption.configure(text="GUIDE")
+        self.search.pack_forget()
+        self.body.pack_forget()
+        if self.method_view is None:
+            self.method_view = MethodView(self.main, self.open_stage)
+        self.method_view.pack(fill="both", expand=True)
+
+    def _show_papers_view(self):
+        self.hdr_caption.configure(text="LIBRARY")
+        if self.method_view is not None:
+            self.method_view.pack_forget()
+        if not self.search.winfo_ismapped():
+            self.search.pack(side="right", padx=12, anchor="s")
+        if not self.body.winfo_ismapped():
+            self.body.pack(fill="both", expand=True)
+
+    def open_stage(self, key):
+        """'Do it in PaperFlow': open that stage in the paper you are on."""
+        w = next(iter(self.windows.values()), None)
+        if w is None:
+            ents = [e for e in self.entries if "data" in e
+                    and category(e["data"]) == "active"]
+            if not ents:
+                if messagebox.askyesno("PaperFlow", "You have no paper in "
+                                       "progress. Start a new paper now?",
+                                       parent=self):
+                    self.new_paper()
+                    w = next(iter(self.windows.values()), None)
+                if w is None:
+                    return
+            else:
+                ents.sort(key=lambda e: -e["mtime"])
+                self.open_paper(ents[0]["path"])
+                w = self.windows.get(ents[0]["path"])
+                if w is None:
+                    return
+        w.show(key)
+        self.focus_window(w)
+
     def set_filter(self, key):
         self.filter = key
         self.selected = None

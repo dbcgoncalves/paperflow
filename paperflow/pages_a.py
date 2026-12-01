@@ -36,7 +36,10 @@ class Page(tk.Frame):
             self.body = tk.Frame(self, bg=COL["bg"])
             self.body.pack(fill="both", expand=True)
         self._header()
-        guide_box(self.body, G.SHORT[self.key])
+        gb = guide_box(self.body, G.SHORT[self.key])
+        button(gb.inner, "Read more in The Method  \u203a",
+               lambda: self.app.read_method(self.key), "plain").pack(
+            anchor="w", pady=(6, 0))
         self.build()
 
     def _header(self):

@@ -77,6 +77,20 @@ and Launchpad and can be dragged to the Dock. On Windows it creates a
 desktop shortcut. The shortcut starts the program folder you installed
 with git, so it keeps working after every update.
 
+## The Method (guide)
+
+**The Method** in the Library sidebar (also Help > The Method, and "Read
+more in The Method" in every stage's Mentor box) is a complete guide to the
+writing method PaperFlow follows, by Akihiko K. Sugiyama (Damas.cus
+Corporation and Tokyo Metropolitan University), from his IEEE Signal
+Processing Society Distinguished Lecture "Easy and Lazy Technical Writing:
+Solid logic to invoke an Aha-Experience". Ten chapters: overview, 3-Point
+Analysis, logical structure, the worked blue-LED example, title and topic
+sentence, Slide First, abstract, introduction, figures and a summary, with
+diagrams, tables and check sheets. Each chapter has a "Do it in PaperFlow"
+link to the matching stage. The guide is a summary in our own words; the
+original lecture is the reference.
+
 ## LaTeX and Overleaf
 
 On the Project page of each paper (card "LaTeX & Overleaf"):
