@@ -44,6 +44,28 @@ FILTERS = [  # key, label, glyph, colour
 
 
 # ==========================================================================
+# macOS integration
+# ==========================================================================
+MOD = "Command" if IS_MAC else "Control"
+
+
+def accel(key: str) -> str:
+    """Menu accelerator text in the platform's style."""
+    return f"Command-{key}" if IS_MAC else f"Ctrl+{key}"
+
+
+def install_mac_events(root) -> None:
+    """Answer the requests macOS (Dock, Cmd+Q, window managers such as
+    DockDoor) sends to an app. Tk only handles them if these exist."""
+    root.createcommand("tk::mac::Quit", root.quit_all)
+    root.createcommand("tk::mac::ReopenApplication", root.reopen)
+    root.createcommand("tk::mac::ShowPreferences", root.show_library)
+    root.createcommand("::tk::mac::OpenDocument",
+                       lambda *paths: [root.open_paper(p) for p in paths
+                                       if str(p).endswith(M.FILE_SUFFIX)])
+
+
+# ==========================================================================
 # storage
 # ==========================================================================
 def load_settings() -> dict:
@@ -245,8 +267,10 @@ class LibraryWindow(tk.Tk):
         self._build_menu()
         self._build()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
-        for seq in ("<Control-n>", "<Command-n>"):
-            self.bind(seq, lambda e: self.new_paper())
+        install_mac_events(self)
+        for key, fn in (("n", self.new_paper), ("w", self.on_close),
+                        ("m", self.iconify)):
+            self.bind(f"<{MOD}-{key}>", lambda e, fn=fn: (fn(), "break")[1])
         self.refresh()
         self.after(1200, self.check_updates)
 
@@ -338,8 +362,13 @@ class LibraryWindow(tk.Tk):
     # ------------------------------------------------------------- layout
     def _build_menu(self):
         mb = tk.Menu(self)
+        if IS_MAC:  # the application menu: "About PaperFlow", Quit (Cmd+Q)
+            am = tk.Menu(mb, name="apple", tearoff=0)
+            am.add_command(label="About PaperFlow", command=self.about)
+            am.add_separator()
+            mb.add_cascade(menu=am)
         fm = tk.Menu(mb, tearoff=0)
-        fm.add_command(label="New Paper", accelerator="Ctrl+N",
+        fm.add_command(label="New Paper", accelerator=accel("N"),
                        command=self.new_paper)
         fm.add_command(label="Import Paper File…", command=self.import_file)
         fm.add_command(label="Add the Worked Example", command=self.add_example)
@@ -349,7 +378,8 @@ class LibraryWindow(tk.Tk):
         fm.add_command(label="Show Library Folder",
                        command=lambda: reveal(str(library_dir())))
         fm.add_separator()
-        fm.add_command(label="Quit PaperFlow", command=self.quit_all)
+        if not IS_MAC:  # on a Mac, Quit lives in the application menu
+            fm.add_command(label="Quit PaperFlow", command=self.quit_all)
         mb.add_cascade(label="File", menu=fm)
         hm = tk.Menu(mb, tearoff=0)
         hm.add_command(label="Check for Updates\u2026",
@@ -364,9 +394,15 @@ class LibraryWindow(tk.Tk):
         mb.add_cascade(label="Window", menu=self.win_menu)
         self.config(menu=mb)
 
-    def _fill_win_menu(self, menu=None):
+    def _fill_win_menu(self, menu=None, owner=None):
         m = menu or self.win_menu
+        owner = owner or self
         m.delete(0, "end")
+        m.add_command(label="Close Window", accelerator=accel("W"),
+                      command=owner.on_close if owner is self else owner.close)
+        m.add_command(label="Minimize", accelerator=accel("M"),
+                      command=owner.iconify)
+        m.add_separator()
         m.add_command(label="Library", command=self.show_library)
         if self.windows:
             m.add_separator()
@@ -863,9 +899,23 @@ class LibraryWindow(tk.Tk):
             self.quit_all()
 
     def quit_all(self):
+        if getattr(self, "_quitting", False):
+            return
+        self._quitting = True
         for w in list(self.windows.values()):
-            w.close(save=True, notify=False)
-        self.destroy()
+            try:
+                w.close(save=True, notify=False)
+            except tk.TclError:
+                pass
+        try:
+            self.destroy()
+        except tk.TclError:
+            pass
+
+    def reopen(self):
+        """Dock icon clicked (or app re-opened) with no window visible."""
+        if self.state() == "withdrawn" or not self.windows:
+            self.show_library()
 
 
 # ==========================================================================

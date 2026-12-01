@@ -16,6 +16,7 @@ from . import model as M
 from .pages_a import DashboardPage, LogicPage, SlidesPage, ThreePointPage, TitlePage
 from .pages_b import (AbstractPage, FiguresPage, IntroPage, ManuscriptPage,
                       ReviewPage, SubmissionPage, TerminologyPage)
+from .library import accel
 from .widgets import COL, PillButton, Rounded, SidebarItem, round_rect
 
 APP_NAME = "PaperFlow"
@@ -44,6 +45,7 @@ class ProjectWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.close)
         mod = "Command" if sys.platform == "darwin" else "Control"
         for key, fn in (("s", self.save), ("w", self.close),
+                        ("m", self.iconify),
                         ("l", self.library.show_library),
                         ("n", self.library.new_paper),
                         ("P", self.open_preview)):
@@ -56,12 +58,12 @@ class ProjectWindow(tk.Toplevel):
     def _build_menu(self):
         mb = tk.Menu(self)
         fm = tk.Menu(mb, tearoff=0)
-        fm.add_command(label="New Paper", accelerator="Ctrl+N",
+        fm.add_command(label="New Paper", accelerator=accel("N"),
                        command=self.library.new_paper)
-        fm.add_command(label="Library", accelerator="Ctrl+L",
+        fm.add_command(label="Library", accelerator=accel("L"),
                        command=self.library.show_library)
         fm.add_separator()
-        fm.add_command(label="Save", accelerator="Ctrl+S", command=self.save)
+        fm.add_command(label="Save", accelerator=accel("S"), command=self.save)
         fm.add_command(label="Save a Copy As\u2026", command=self.save_copy)
         fm.add_separator()
         em = tk.Menu(fm, tearoff=0)
@@ -82,9 +84,11 @@ class ProjectWindow(tk.Toplevel):
                        command=lambda: self.export("report"))
         fm.add_cascade(label="Export", menu=em)
         fm.add_separator()
-        fm.add_command(label="Close Paper", accelerator="Ctrl+W",
+        fm.add_command(label="Close Paper", accelerator=accel("W"),
                        command=self.close)
-        fm.add_command(label="Quit PaperFlow", command=self.library.quit_all)
+        if sys.platform != "darwin":
+            fm.add_command(label="Quit PaperFlow",
+                           command=self.library.quit_all)
         mb.add_cascade(label="File", menu=fm)
         gm = tk.Menu(mb, tearoff=0)
         for key, name in G.STAGES:
@@ -93,11 +97,11 @@ class ProjectWindow(tk.Toplevel):
         gm.add_command(label="Next step", command=self.go_next)
         mb.add_cascade(label="Go", menu=gm)
         vm = tk.Menu(mb, tearoff=0)
-        vm.add_command(label="Manuscript Preview", accelerator="Ctrl+Shift+P",
+        vm.add_command(label="Manuscript Preview", accelerator=accel("Shift-P") if sys.platform == "darwin" else "Ctrl+Shift+P",
                        command=self.open_preview)
         mb.add_cascade(label="View", menu=vm)
         wm = tk.Menu(mb, tearoff=0)
-        wm.configure(postcommand=lambda: self.library._fill_win_menu(wm))
+        wm.configure(postcommand=lambda: self.library._fill_win_menu(wm, self))
         mb.add_cascade(label="Window", menu=wm)
         hm = tk.Menu(mb, tearoff=0)
         hm.add_command(label="The Method (full guide)",
