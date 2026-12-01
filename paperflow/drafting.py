@@ -131,7 +131,9 @@ def draft_figure_description(p: dict, idx: int) -> str:
     f = p["figures"][idx]
     n = idx + 1
     title = f["title"].strip() or "the results"
-    parts = [sentence(f"Figure {n} shows {lower_first(title)}")]
+    lead = (f"Figure~\\ref{{fig:{n}}}" if p["meta"].get("latex_mode")
+            else f"Figure {n}")
+    parts = [sentence(f"{lead} shows {lower_first(title)}")]
     if f["clear_at_glance"] == "yes":
         if f["message"].strip():
             parts.append(sentence(f["message"]))

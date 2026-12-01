@@ -76,10 +76,37 @@ _SYMBOLS = {
 }
 
 
+def fig_refs(text: str) -> str:
+    """'Fig. 3' / 'Figure 3' -> 'Fig.~\\ref{fig:3}' (for LaTeX-mode text)."""
+    return re.sub(r"\b(Figs?\.|Figure)\s*(\d+)\b",
+                  lambda m: f"{m.group(1)}~\\ref{{fig:{m.group(2)}}}", text or "")
+
+
+def figure_env(p: dict, i: int) -> str:
+    """LaTeX figure block for figure number i (1-based), ready to paste into
+    the text; its image path matches the Overleaf zip (figures/...)."""
+    f = p["figures"][i - 1]
+    path = _fig_path(f, for_zip=True)
+    inc = (f"\\includegraphics[width=\\columnwidth]{{{path}}}" if path else
+           "% \\includegraphics[width=\\columnwidth]{figures/...}  "
+           "(choose the file in stage 8)")
+    cap = f.get("title", "") if is_latex(p) else escape(f.get("title", ""))
+    return ("\n\\begin{figure}[t]\n\\centering\n" + inc + "\n"
+            f"\\caption{{{cap}}}\n\\label{{fig:{i}}}\n\\end{{figure}}\n")
+
+
+def placed_figures(p: dict) -> set[int]:
+    """Figure numbers whose \\label{fig:N} is already in the text."""
+    text = "\n".join(s["text"] for s in p["sections"])
+    return {int(n) for n in re.findall(r"\\label\{fig:(\d+)\}", text)}
+
+
 def to_plain(text: str) -> str:
     """Readable version of LaTeX text for Word / Markdown / word counts."""
     t = text or ""
     t = re.sub(r"(?<!\\)%.*", "", t)                       # comments
+    t = re.sub(r"\\begin\{(figure|table)\*?\}.*?\\end\{(figure|table)\*?\}",
+               "", t, flags=re.S)                           # floats
     t = t.replace("\\%", "%").replace("\\,", " ").replace("\\ ", " ")
     t = re.sub(r"\\(SI|qty)\{([^}]*)\}\{([^}]*)\}", r"\2 \3", t)
     t = re.sub(r"\\(si|unit)\{([^}]*)\}", r"\2", t)
@@ -217,7 +244,10 @@ def document(p: dict, for_zip: bool = False) -> str:
         body.append(f"\\section{{{T(s['heading'])}}}\n\\label{{sec:{s['key']}}}"
                     f"\n\n{T(s['text'])}\n")
     figs = []
+    placed = placed_figures(p) if is_latex(p) else set()
     for i, f in enumerate(p["figures"], 1):
+        if i in placed:          # already placed in the text by the author
+            continue
         path = _fig_path(f, for_zip)
         inc = (f"\\includegraphics[width=\\columnwidth]{{{path}}}" if path
                else "\\fbox{\\parbox{0.9\\columnwidth}{\\centering figure "

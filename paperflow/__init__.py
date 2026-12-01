@@ -1,5 +1,5 @@
 """PaperFlow - guided scientific-paper writing (Sugiyama's method)."""
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 # App identity, read by the shared updater.py and shortcut.py modules
 APP_NAME = "PaperFlow"                         # shown to the user

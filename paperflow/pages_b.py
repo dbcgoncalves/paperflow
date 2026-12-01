@@ -388,8 +388,13 @@ class ManuscriptPage(Page):
                  anchor="w").pack(fill="x")
         box, self.fig_list = make_list(t, height=8)
         box.pack(fill="both", expand=True, pady=(4, 0))
-        button_row(t, [("Insert 'Fig. N'", self.insert_figref),
+        button_row(t, [("Place figure here", self.insert_figure, "primary")])
+        button_row(t, [("Insert reference", self.insert_figref),
                        ("Insert description", self.insert_figdesc)])
+        WrapLabel(t, "In LaTeX mode, 'Place figure here' puts the figure "
+                  "block at the cursor; figures you don't place go to the "
+                  "end of the document.", bg=COL["bg"], fg=COL["muted"],
+                  font="PF.caption").pack(fill="x", pady=(6, 0))
 
         t = self.tabs["refs"]
         self.ref_search = LineField(t, placeholder="Search author, title, year\u2026")
@@ -575,17 +580,47 @@ class ManuscriptPage(Page):
             return
         _set_emit(self.editor, new)
 
+    def _latex_on(self):
+        return bool(self.m["meta"].get("latex_mode"))
+
     def insert_figref(self):
         sel = self.fig_list.curselection()
         if sel:
-            self.editor.text.insert("insert", f"Fig. {sel[0] + 1}")
+            n = sel[0] + 1
+            self.editor.text.insert("insert", f"Fig.~\\ref{{fig:{n}}}"
+                                    if self._latex_on() else f"Fig. {n}")
 
     def insert_figdesc(self):
         sel = self.fig_list.curselection()
         if sel:
             f = self.m["figures"][sel[0]]
             txt = f["description"] or D.draft_figure_description(self.m, sel[0])
+            if self._latex_on():
+                from .latex import fig_refs
+                txt = fig_refs(txt)
             self.editor.text.insert("insert", txt + " ")
+
+    def insert_figure(self):
+        """Place the figure itself (LaTeX figure block) at the cursor."""
+        from . import latex as L
+        sel = self.fig_list.curselection()
+        if not sel or self.binder.item is None:
+            return
+        if not self._latex_on():
+            if not messagebox.askyesno(
+                    "LaTeX", "Placing a figure in the text needs the LaTeX "
+                    "mode. Switch this paper to LaTeX now?"):
+                return
+            self.m["meta"]["latex_mode"] = True
+            self.app.changed()
+        n = sel[0] + 1
+        if n in L.placed_figures(self.m):
+            if not messagebox.askyesno(
+                    "Figure already placed", f"Fig. {n} is already in the "
+                    "text. Insert it again here?"):
+                return
+        self.editor.text.insert("insert", L.figure_env(self.m, n))
+        self.editor.text.focus_set()
 
     def add(self):
         name = simpledialog.askstring("New section", "Heading:", parent=self)
