@@ -38,13 +38,15 @@ class ProjectWindow(tk.Toplevel):
         self.pages: dict = {}
         self.current: str | None = None
         self._prog_job = self._save_job = None
+        self.preview_window = None
         self._build_menu()
         self._build_layout()
         self.protocol("WM_DELETE_WINDOW", self.close)
         mod = "Command" if sys.platform == "darwin" else "Control"
         for key, fn in (("s", self.save), ("w", self.close),
                         ("l", self.library.show_library),
-                        ("n", self.library.new_paper)):
+                        ("n", self.library.new_paper),
+                        ("P", self.open_preview)):
             self.bind(f"<{mod}-{key}>", lambda e, fn=fn: (fn(), "break")[1])
         self.show("dashboard")
         self._update_title()
@@ -90,6 +92,10 @@ class ProjectWindow(tk.Toplevel):
         gm.add_separator()
         gm.add_command(label="Next step", command=self.go_next)
         mb.add_cascade(label="Go", menu=gm)
+        vm = tk.Menu(mb, tearoff=0)
+        vm.add_command(label="Manuscript Preview", accelerator="Ctrl+Shift+P",
+                       command=self.open_preview)
+        mb.add_cascade(label="View", menu=vm)
         wm = tk.Menu(mb, tearoff=0)
         wm.configure(postcommand=lambda: self.library._fill_win_menu(wm))
         mb.add_cascade(label="Window", menu=wm)
@@ -192,6 +198,14 @@ class ProjectWindow(tk.Toplevel):
     def go_next(self):
         self.show(self.next_stage())
 
+    def open_preview(self):
+        from .preview import PreviewWindow
+        if self.preview_window is not None:
+            self.preview_window.deiconify()
+            self.preview_window.lift()
+            return
+        self.preview_window = PreviewWindow(self)
+
     def refresh_current(self):
         if self.current in self.pages:
             self.pages[self.current].refresh()
@@ -208,6 +222,8 @@ class ProjectWindow(tk.Toplevel):
         if self._save_job:
             self.after_cancel(self._save_job)
         self._save_job = self.after(AUTOSAVE_DELAY_MS, self.save)
+        if self.preview_window is not None:
+            self.preview_window.update_from(self.model)
 
     def _update_title(self):
         self.title(f"{M.display_title(self.model)} \u2014 {APP_NAME}")

@@ -96,6 +96,30 @@ On the Project page of each paper (card "LaTeX & Overleaf"):
 - **Export for Overleaf (.zip):** `main.tex` + `refs.bib` + `figures/`. In
   Overleaf: New Project > Upload Project, choose the zip.
 
+## Preview
+
+See the paper as it will look while you write, in plain-text and LaTeX
+mode:
+
+- In **Grow Slides into Paper**, switch the editor between **Write**,
+  **Split** (editor and preview side by side) and **Preview**. The preview
+  jumps to the section you are editing and updates as you type.
+- **Preview** (top right of the writing stages, View menu or
+  Cmd/Ctrl+Shift+P) opens the whole manuscript in its own window, e.g. on a
+  second screen. It updates when you edit any stage (abstract,
+  introduction, figures, ...).
+
+The preview uses the chosen journal style (APS/AIP "FIG. 1." with Roman
+section numbers, IEEE, Elsevier, article): title, authors, abstract,
+sections, equations, figures with their images, captions, numbered
+citations and the reference list from your `.bib`. In LaTeX mode, maths is
+rendered and `\cite`/`\ref` are numbered as LaTeX would; anything that would
+not resolve shows a red `??`. Figure images show for PNG/JPG (PDF figures
+show a placeholder). Maths rendering uses matplotlib, installed
+automatically with the update; without it, maths is shown as text.
+Line breaks and page layout are LaTeX's job in Overleaf: the preview is for
+content, order and numbering.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have

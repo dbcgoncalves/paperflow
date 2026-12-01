@@ -172,6 +172,7 @@ def parse_bib(text: str) -> list[dict]:
             "author": _field(body, "author"), "title": _field(body, "title"),
             "journal": _field(body, "journal") or _field(body, "booktitle"),
             "year": _field(body, "year"), "month": _field(body, "month"),
+            "volume": _field(body, "volume"), "pages": _field(body, "pages"),
         })
     return out
 

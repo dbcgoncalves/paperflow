@@ -354,13 +354,25 @@ class ManuscriptPage(Page):
         self.total.pack(fill="x", pady=(8, 0))
 
         self.binder = ItemBinder(self.app, on_change=self.item_changed)
-        self.heading = LineField(mid, "Section heading")
-        self.heading.pack(fill="x")
+        top = tk.Frame(mid, bg=COL["bg"])
+        top.pack(fill="x")
+        self.heading = LineField(top, "Section heading")
+        self.heading.pack(side="left", fill="x", expand=True)
         self.binder.bind(self.heading, "heading")
-        self.editor = TextField(mid, "", height=20, counter="words",
+        self.view = RadioField(top, "", [("write", "Write"), ("split", "Split"),
+                                         ("preview", "Preview")])
+        self.view.pack(side="right", anchor="s", padx=(12, 0))
+        self.view.on_change = self._set_view
+        self.work = tk.Frame(mid, bg=COL["bg"])
+        self.work.pack(fill="both", expand=True, pady=(6, 0))
+        self.work.rowconfigure(0, weight=1)
+        self.editor = TextField(self.work, "", height=20, counter="words",
                                 font="PF.text_l", stretch=True)
-        self.editor.pack(fill="both", expand=True, pady=(6, 0))
         self.binder.bind(self.editor, "text")
+        from .preview import Preview
+        self.preview = Preview(self.work)
+        self.view.set("write")
+        self._set_view("write")
 
         self.tab = RadioField(right, "", [("slides", "Slides"),
                                           ("figures", "Figures"),
@@ -419,6 +431,32 @@ class ManuscriptPage(Page):
 
     def secs(self):
         return self.m["sections"]
+
+    # ---------------------------------------------------------- views
+    def _set_view(self, mode):
+        self._mode = mode
+        self.editor.grid_forget()
+        self.preview.grid_forget()
+        for c in (0, 1):
+            self.work.columnconfigure(c, weight=0, uniform="")
+        if mode in ("write", "split"):
+            self.editor.grid(row=0, column=0, sticky="nsew",
+                             padx=(0, 8 if mode == "split" else 0))
+            self.work.columnconfigure(0, weight=1, uniform="v")
+        if mode in ("split", "preview"):
+            col = 1 if mode == "split" else 0
+            self.preview.grid(row=0, column=col, sticky="nsew")
+            self.work.columnconfigure(col, weight=1, uniform="v")
+            self.preview.schedule(self.m, 30)
+            self.after(120, self._see_current)
+
+    def _see_current(self):
+        if self.binder.item:
+            self.preview.see_section(self.binder.item["key"])
+
+    def _live_preview(self):
+        if getattr(self, "_mode", "write") != "write":
+            self.preview.schedule(self.m)
 
     # ---------------------------------------------------------- tabs, refs
     def _show_tab(self, key):
@@ -522,6 +560,8 @@ class ManuscriptPage(Page):
         if item is not self.binder.item:
             self.binder.load(item)
             self._schedule_hl()
+            if getattr(self, "_mode", "write") != "write":
+                self.after(80, self._see_current)
         self.slide_list.delete(0, "end")
         self._slides = [s for s in self.m["slides"]
                         if item and s.get("section") == item["key"]]
@@ -540,6 +580,7 @@ class ManuscriptPage(Page):
         s = self.binder.item
         self.tree.item(s["key"], values=(s["heading"], C.word_count(s["text"])))
         self.update_total()
+        self._live_preview()
 
     def show_slide(self, _e=None):
         sel = self.slide_list.curselection()

@@ -61,6 +61,10 @@ class Page(tk.Frame):
                  fg=COL["text"], font="PF.largetitle", anchor="w").pack(fill="x")
         nav = tk.Frame(hdr, bg=COL["bg"])
         nav.pack(side="right")
+        if self.key in ("abstract", "intro", "manuscript", "figures",
+                        "terminology", "review", "submission", "title"):
+            button(nav, "Preview", self.app.open_preview, "plain").pack(
+                side="left", padx=(0, 8))
         prev_btn = button(nav, "‹  Back", lambda: self.app.show(keys[i - 1]))
         next_btn = button(nav, "Next  ›", lambda: self.app.show(keys[i + 1]),
                           "primary")
