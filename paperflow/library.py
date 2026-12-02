@@ -271,6 +271,12 @@ class LibraryWindow(tk.Tk):
         for key, fn in (("n", self.new_paper), ("w", self.on_close),
                         ("m", self.iconify)):
             self.bind(f"<{MOD}-{key}>", lambda e, fn=fn: (fn(), "break")[1])
+        from .phone import PhoneServer
+        from .phone_views import PaperFlowPhone
+        self.phone = PhoneServer(PaperFlowPhone())
+        if self.phone.settings.get("autostart"):
+            self.phone.start()
+        self._phone_dialog = None
         self.refresh()
         self.after(1200, self.check_updates)
         self.after(2500, self._refresh_shortcuts)
@@ -387,6 +393,7 @@ class LibraryWindow(tk.Tk):
         fm.add_command(label="New Paper", accelerator=accel("N"),
                        command=self.new_paper)
         fm.add_command(label="Import Paper File…", command=self.import_file)
+        fm.add_command(label="Show on iPhone…", command=lambda: self.show_phone())
         fm.add_command(label="Add the Worked Example", command=self.add_example)
         fm.add_separator()
         fm.add_command(label="Change Library Folder…",
@@ -494,6 +501,8 @@ class LibraryWindow(tk.Tk):
         self.h_title.pack(fill="x")
         PillButton(hdr, "+  New Paper", self.new_paper, "primary").pack(
             side="right", anchor="s")
+        PillButton(hdr, "\u25AF  Show on iPhone", self.show_phone).pack(
+            side="right", anchor="s", padx=(0, 10))
         self.hdr_caption = txt.winfo_children()[0]
         self.search = LineField(hdr, width=28,
                                 placeholder="Search title, journal, value…")
@@ -918,6 +927,10 @@ class LibraryWindow(tk.Tk):
         if getattr(self, "_quitting", False):
             return
         self._quitting = True
+        try:
+            self.phone.stop()
+        except Exception:  # noqa: BLE001
+            pass
         for w in list(self.windows.values()):
             try:
                 w.close(save=True, notify=False)
@@ -927,6 +940,13 @@ class LibraryWindow(tk.Tk):
             self.destroy()
         except tk.TclError:
             pass
+
+    def show_phone(self):
+        from .phone import PhoneDialog
+        if self._phone_dialog is not None and self._phone_dialog.winfo_exists():
+            self._phone_dialog.lift()
+            return
+        self._phone_dialog = PhoneDialog(self, self.phone)
 
     def reopen(self):
         """Dock icon clicked (or app re-opened) with no window visible."""

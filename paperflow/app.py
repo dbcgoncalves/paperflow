@@ -65,6 +65,8 @@ class ProjectWindow(tk.Toplevel):
         fm.add_separator()
         fm.add_command(label="Save", accelerator=accel("S"), command=self.save)
         fm.add_command(label="Save a Copy As\u2026", command=self.save_copy)
+        fm.add_command(label="Show on iPhone\u2026",
+                       command=self.library.show_phone)
         fm.add_separator()
         em = tk.Menu(fm, tearoff=0)
         em.add_command(label="Manuscript, Word (.docx)",

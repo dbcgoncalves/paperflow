@@ -84,6 +84,26 @@ its windows. Start PaperFlow from the shortcut (starting it from Terminal
 shows it as "Python"). Shortcuts made by older versions are rebuilt
 automatically on the next start.
 
+## Show on iPhone
+
+**Show on iPhone** (Library header, or File menu) serves a view-only page
+of your papers that the iPhone opens in Safari while PaperFlow is running:
+the paper list with progress, and per paper its status and stages, the
+logical structure, the slide plan, the manuscript (with maths, citations
+and figures), the figures and the review findings. It refreshes by itself
+when you edit on the computer, and follows the iPhone's dark mode.
+
+1. Turn it **On** and scan the QR code with the iPhone camera.
+2. In Safari: Share > **Add to Home Screen**. It then opens like an app.
+3. If macOS asks whether to accept incoming connections, click Allow.
+
+It works on the same Wi-Fi as the computer. To use it from anywhere,
+install **Tailscale** (free) on the computer and the iPhone; the window then
+also shows a Tailscale address. Nothing can be changed from the phone:
+every address has a private key, anything else gets "not found", and
+**New private link** cuts off every phone that had the old one. Option:
+turn it on automatically when PaperFlow opens.
+
 ## The Method (guide)
 
 **The Method** in the Library sidebar (also Help > The Method, and "Read
