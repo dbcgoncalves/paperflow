@@ -9,10 +9,12 @@ from __future__ import annotations
 import datetime as _dt
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox
@@ -273,7 +275,9 @@ class LibraryWindow(tk.Tk):
             self.bind(f"<{MOD}-{key}>", lambda e, fn=fn: (fn(), "break")[1])
         from .phone import PhoneServer
         from .phone_views import PaperFlowPhone
-        self.phone = PhoneServer(PaperFlowPhone())
+        self._ui_q: queue.Queue = queue.Queue()
+        self._poll_phone_changes()
+        self.phone = PhoneServer(PaperFlowPhone(ui=self))
         if self.phone.settings.get("autostart"):
             self.phone.start()
         self._phone_dialog = None
@@ -826,6 +830,69 @@ class LibraryWindow(tk.Tk):
             fn(p)
             M.save_project(path, p)
         self.refresh()
+
+    # ------------------------------------------------------------- iPhone
+    def run_from_thread(self, fn, timeout=20):
+        """Run fn() on the app's own thread and return its result. Called
+        by the iPhone server, whose requests run in other threads (Tk must
+        only be touched from its own thread)."""
+        done, box = threading.Event(), {}
+        self._ui_q.put((fn, done, box))
+        if not done.wait(timeout):
+            box["cancelled"] = True
+            raise TimeoutError("PaperFlow on the computer is busy (a dialog "
+                               "may be open). Nothing was changed; try again.")
+        if "error" in box:
+            raise box["error"]
+        return box.get("value")
+
+    def _poll_phone_changes(self):
+        try:
+            while True:
+                fn, done, box = self._ui_q.get_nowait()
+                if box.get("cancelled"):
+                    continue
+                try:
+                    box["value"] = fn()
+                except Exception as exc:  # noqa: BLE001
+                    box["error"] = exc
+                done.set()
+        except queue.Empty:
+            pass
+        try:
+            self.after(120, self._poll_phone_changes)
+        except tk.TclError:
+            pass
+
+    def _window_for(self, path):
+        if path in self.windows:
+            return self.windows[path]
+        real = os.path.realpath(path)
+        for k, w in self.windows.items():
+            if os.path.realpath(k) == real:
+                return w
+        return None
+
+    def phone_edit(self, path, fn):
+        """Apply a change made on the iPhone (on the app's thread). If the
+        paper is open, change the window's own copy, save it and show the
+        change, so the window can never save an older version over it."""
+        w = self._window_for(path)
+        if w is not None:
+            res = fn(w.model)
+            if res.get("changed"):
+                w.changed()
+                w.save()
+                w.reload_pages()
+                w.status("Changed on the iPhone and saved.")
+        else:
+            p = M.load_project(path)
+            res = fn(p)
+            if res.get("changed"):
+                M.save_project(path, p)
+        if res.get("changed"):
+            self.refresh_soon()
+        return res
 
     def set_archived(self, path, on):
         self._modify(path, lambda p: p["meta"].__setitem__("archived", on))

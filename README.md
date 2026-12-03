@@ -86,12 +86,32 @@ automatically on the next start.
 
 ## Show on iPhone
 
-**Show on iPhone** (Library header, or File menu) serves a view-only page
-of your papers that the iPhone opens in Safari while PaperFlow is running:
-the paper list with progress, and per paper its status and stages, the
-logical structure, the slide plan, the manuscript (with maths, citations
-and figures), the figures and the review findings. It refreshes by itself
-when you edit on the computer, and follows the iPhone's dark mode.
+**Show on iPhone** (Library header, or File menu) serves a page of your
+papers that the iPhone opens in Safari while PaperFlow is running: the
+paper list with progress, and per paper its status and stages, the logical
+structure, the slide plan, the manuscript (with maths, citations and
+figures), the figures and the review findings. It refreshes by itself when
+you edit on the computer, and follows the iPhone's dark mode.
+
+You can also edit from the phone: tap any row with a **›** to change it.
+That covers the project details (status, journal, target date, title,
+authors, notes, archive), the 3-Point Analysis, the logic boxes and the
+title, the slides (edit, add, reorder, delete, status), the text of every
+manuscript section and the four abstract pieces, figure titles, messages
+and descriptions, and the review and submission checklists. **New Paper**
+on the phone's home page starts a paper. Changes are saved in the same
+files on the computer:
+
+- If the paper is open on the computer, the change goes into that window
+  at once and is saved, so the window can never save an older version
+  over it.
+- If the same text was changed on the computer while you were typing on
+  the phone, nothing is overwritten: the phone shows both versions and you
+  choose (or merge them by hand).
+- Every save keeps the previous version in the library's `.backups` folder.
+
+Things that need files or long lists (figure files, the bibliography,
+terminology, the check sheets for figures) stay on the computer.
 
 1. Turn it **On** and scan the QR code with the iPhone camera.
 2. In Safari: Share > **Add to Home Screen**. It then opens like an app.
@@ -99,10 +119,10 @@ when you edit on the computer, and follows the iPhone's dark mode.
 
 It works on the same Wi-Fi as the computer. To use it from anywhere,
 install **Tailscale** (free) on the computer and the iPhone; the window then
-also shows a Tailscale address. Nothing can be changed from the phone:
-every address has a private key, anything else gets "not found", and
-**New private link** cuts off every phone that had the old one. Option:
-turn it on automatically when PaperFlow opens.
+also shows a Tailscale address. Every address has a private key, anything
+else gets "not found", and **New private link** cuts off every phone that
+had the old one. Untick **Allow changes from the iPhone** to make the page
+view only again. Option: turn it on automatically when PaperFlow opens.
 
 ## The Method (guide)
 

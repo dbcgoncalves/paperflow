@@ -218,6 +218,18 @@ class ProjectWindow(tk.Toplevel):
             return
         self.preview_window = PreviewWindow(self)
 
+    def reload_pages(self):
+        """Show the paper's data again in every page already built (after a
+        change made on the iPhone). Fields that did not change keep their
+        cursor and undo history."""
+        for page in self.pages.values():
+            page.refresh()
+            b = getattr(page, "binder", None)
+            if b is not None:
+                b.reload()
+        self._update_title()
+        self._paint_nav()
+
     def refresh_current(self):
         if self.current in self.pages:
             self.pages[self.current].refresh()

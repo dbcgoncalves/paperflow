@@ -1,15 +1,22 @@
 """View the app on an iPhone (shared module: identical in every program).
 
-The app serves a small, VIEW-ONLY web page to devices that can reach this
-computer: the same Wi-Fi, or anywhere through Tailscale. The iPhone opens
-it in Safari (scan the QR code) and "Add to Home Screen" turns it into an
-app icon. Nothing can be changed from the phone.
+The app serves a small web page to devices that can reach this computer:
+the same Wi-Fi, or anywhere through Tailscale. The iPhone opens it in
+Safari (scan the QR code) and "Add to Home Screen" turns it into an app
+icon. The page is view only unless the program's provider opts in to
+changes (see ``post`` below); even then the user can switch changes off.
 
 Each program supplies a *provider* with four methods:
     pages()            -> [(slug, label), ...]   tabs on the home screen
     render(path, query)-> (title, html)           "" is the home page
     file(key)          -> absolute path or None   images and figure files
     stamp()            -> str                     changes when data changes
+and, only if the phone may change data, a fifth one:
+    post(path, form)   -> ("redirect", url)       after a saved change
+                        | (title, html)           a page to show instead
+The server sets ``provider.editing`` (True/False) before every request, so
+pages can show or hide their edit controls. Programs that control
+instruments (Bancada) must never define ``post``.
 
 Privacy: every address carries a long random key (kept in
 ~/.<APP_ID>/phone.json) and anything without it gets a 404. "New private
@@ -38,6 +45,7 @@ from .widgets import COL, PillButton, Rounded, WrapLabel, RadioField, CheckField
 ASSETS = Path(__file__).resolve().parent / "assets"
 SETTINGS = Path.home() / f".{APP_ID}" / "phone.json"
 DEFAULT_PORT = 8765
+MAX_POST = 2_000_000          # bytes; a whole manuscript section fits easily
 
 
 # --------------------------------------------------------------------------
@@ -51,6 +59,7 @@ def load() -> dict:
     s.setdefault("token", secrets.token_urlsafe(18))
     s.setdefault("port", DEFAULT_PORT)
     s.setdefault("autostart", False)
+    s.setdefault("allow_edit", True)
     return s
 
 
@@ -191,6 +200,30 @@ font:15px/1.5 Arial,Helvetica,sans-serif}
 .paper .eq{text-align:center;margin:10px 0;white-space:nowrap;overflow-x:auto}
 .paper .bad{color:#D70015;font-weight:600}.paper .refs{font-size:13px}
 .ph{background:#F2F2F5;color:#6E6E73;border-radius:8px;padding:18px;font-style:italic}
+form{margin:0}
+button.row{width:100%;background:none;border:none;font:inherit;text-align:left;cursor:pointer}
+.edit-link{font-size:15px;font-weight:400}
+.field{margin:0 16px}
+.field textarea,.field input[type=text],.field input[type=date]{width:100%;display:block;
+font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;
+color:var(--text);background:var(--card);border:1px solid var(--sep);border-radius:12px;
+padding:12px 14px;-webkit-appearance:none;appearance:none}
+.field textarea{min-height:140px;resize:vertical}
+.field textarea.long{min-height:55vh}
+.field textarea:focus,.field input:focus{outline:none;border-color:var(--blue)}
+.hint{color:var(--muted);font-size:13px;margin:6px 20px 0}
+.btns{display:flex;gap:10px;margin:16px 16px 0}
+.btn{flex:1;display:block;text-align:center;font:600 17px -apple-system,Helvetica,Arial,sans-serif;
+padding:13px 10px;border-radius:12px;border:none;background:var(--fill);color:var(--blue);cursor:pointer}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.danger{color:var(--red)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin:0 16px}
+.opts button{font:15px -apple-system,Helvetica,Arial,sans-serif;padding:8px 14px;border-radius:99px;
+border:1px solid var(--sep);background:var(--card);color:var(--text);cursor:pointer}
+.opts button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.notice{background:color-mix(in srgb,var(--orange) 16%,var(--card));border-radius:12px;
+margin:0 16px 4px;padding:12px 14px;font-size:15px}
+.mine{white-space:pre-wrap}
 """
 
 JS = """
@@ -198,13 +231,22 @@ JS = """
 var y=sessionStorage.getItem(k);if(y)window.scrollTo(0,+y);
 addEventListener('scroll',function(){sessionStorage.setItem(k,scrollY)});
 var stamp=document.body.dataset.stamp;
-setInterval(function(){fetch('STAMP',{cache:'no-store'}).then(function(r){return r.text()})
+var editing=!!document.querySelector('form.edit');
+document.querySelectorAll('textarea').forEach(function(t){
+function fit(){t.style.height='auto';t.style.height=(t.scrollHeight+4)+'px'}
+t.addEventListener('input',fit);fit();});
+document.querySelectorAll('form[data-confirm]').forEach(function(f){
+f.addEventListener('submit',function(e){if(!confirm(f.dataset.confirm))e.preventDefault()})});
+document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(){
+f.querySelectorAll('button').forEach(function(b){setTimeout(function(){b.disabled=true},0)})})});
+setInterval(function(){if(editing)return;
+fetch('STAMP',{cache:'no-store'}).then(function(r){return r.text()})
 .then(function(s){if(s&&s!==stamp)location.reload()}).catch(function(){})},4000);})();
 """
 
 
 def page(base: str, title: str, body: str, stamp: str, back: bool,
-         extra_head: str = "") -> str:
+         extra_head: str = "", editable: bool = False) -> str:
     t = html.escape(title)
     nav = (f'<div class="top"><a class="back" href="javascript:history.back()">'
            f'‹ Back</a></div>' if back else '<div class="top"></div>')
@@ -218,7 +260,8 @@ def page(base: str, title: str, body: str, stamp: str, back: bool,
 <link rel="manifest" href="{base}asset/manifest.json">
 <title>{t}</title><style>{CSS}</style>{extra_head}</head>
 <body data-stamp="{html.escape(stamp)}">{nav}<h1>{t}</h1>{body}
-<div class="foot">{html.escape(APP_NAME)} on your computer, view only.
+<div class="foot">{html.escape(APP_NAME)} on your computer, {
+"changes are saved there" if editable else "view only"}.
 Updated {time.strftime('%H:%M')}</div>
 <script>{JS.replace('STAMP', base + 'stamp')}</script></body></html>"""
 
@@ -237,6 +280,13 @@ class PhoneServer:
     @property
     def running(self) -> bool:
         return self.httpd is not None
+
+    @property
+    def can_edit(self) -> bool:
+        """The phone may change data: the program allows it (its provider
+        has ``post``) and the user has not switched it off."""
+        return (callable(getattr(self.provider, "post", None))
+                and bool(self.settings.get("allow_edit", True)))
 
     @property
     def base_path(self) -> str:
@@ -314,10 +364,67 @@ class PhoneServer:
                     self._send(500, f"<h1>Error</h1><p>{html.escape(str(exc))}"
                                "</p>".encode())
 
-            def do_POST(self):          # view only: refuse every change
-                self._send(405, b"View only")
+            def do_POST(self):
+                try:
+                    self._post()
+                except Exception as exc:  # noqa: BLE001
+                    self._send(500, f"<h1>Error</h1><p>{html.escape(str(exc))}"
+                               "</p>".encode())
 
-            do_PUT = do_DELETE = do_PATCH = do_POST
+            def do_PUT(self):           # never accepted
+                self._send(405, b"Not allowed")
+
+            do_DELETE = do_PATCH = do_PUT
+
+            def _post(self):
+                """A change sent by a form on the phone. Only with the
+                private key, only if the program and the user allow
+                changes, only a form from this same page (Origin)."""
+                u = urllib.parse.urlsplit(self.path)
+                base = server.base_path
+                if not u.path.startswith(base):
+                    self._send(404, b"Not found")
+                    return
+                if not server.can_edit:
+                    self._send(405, b"View only")
+                    return
+                origin = self.headers.get("Origin")
+                if origin and origin != "null":
+                    o = urllib.parse.urlsplit(origin).netloc.lower()
+                    if o != (self.headers.get("Host") or "").lower():
+                        self._send(403, b"Forbidden")
+                        return
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    n = -1
+                if n < 0 or n > MAX_POST:
+                    self._send(413, b"Too large")
+                    return
+                ctype = (self.headers.get("Content-Type") or "").split(";")[0]
+                if ctype.strip().lower() != "application/x-www-form-urlencoded":
+                    self._send(415, b"Unsupported form")
+                    return
+                raw = self.rfile.read(n).decode("utf-8", "replace")
+                form = {k: v.replace("\r\n", "\n").replace("\r", "\n")
+                        for k, v in urllib.parse.parse_qsl(
+                            raw, keep_blank_values=True)}
+                rest = urllib.parse.unquote(u.path[len(base):]).strip("/")
+                prov = server.provider
+                prov.editing = True
+                res = prov.post(rest, form)
+                if res and res[0] == "redirect":
+                    self.send_response(303)
+                    self.send_header("Location", base + res[1].lstrip("/"))
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    return
+                title, body = res[0], res[1]
+                code = res[2] if len(res) > 2 else 200
+                doc = page(base, title, body, prov.stamp(), back=True,
+                           editable=True)
+                self._send(code, doc.encode("utf-8"))
 
             def _route(self):
                 u = urllib.parse.urlsplit(self.path)
@@ -351,10 +458,12 @@ class PhoneServer:
                     with open(path, "rb") as fh:
                         self._send(200, fh.read(), ctype, "max-age=60")
                 else:
+                    prov.editing = server.can_edit
                     title, body = prov.render(rest.strip("/"), q)
                     extra = getattr(prov, "head", lambda p, q: "")(rest, q)
                     doc = page(base, title, body, prov.stamp(),
-                               back=bool(rest.strip("/")), extra_head=extra)
+                               back=bool(rest.strip("/")), extra_head=extra,
+                               editable=server.can_edit)
                     self._send(200, doc.encode("utf-8"))
         return Handler
 
@@ -377,9 +486,14 @@ class PhoneDialog(tk.Toplevel):
         self.mode = RadioField(top, "", [("on", "On"), ("off", "Off")])
         self.mode.pack(side="right")
         self.mode.on_change = self._toggle
-        WrapLabel(self, "A view-only page of your data that the iPhone opens "
-                  "while this app is running. Nothing can be changed from "
-                  "the phone.", bg=COL["bg"], fg=COL["muted"],
+        editable = callable(getattr(server.provider, "post", None))
+        WrapLabel(self, ("A page of your data that the iPhone opens while "
+                         "this app is running. Changes made on the phone are "
+                         "saved on this computer, in the same files."
+                         if editable else
+                         "A view-only page of your data that the iPhone opens "
+                         "while this app is running. Nothing can be changed "
+                         "from the phone."), bg=COL["bg"], fg=COL["muted"],
                   font="PF.callout").pack(fill="x", padx=22)
 
         box = Rounded(self, fill=COL["card"], outline=COL["separator"],
@@ -403,6 +517,12 @@ class PhoneDialog(tk.Toplevel):
         self.auto.pack(fill="x", padx=24)
         self.auto.set(server.settings.get("autostart"))
         self.auto.on_change = self._auto
+        if editable:
+            self.allow = CheckField(self, "Allow changes from the iPhone "
+                                    "(off: the phone can only look)")
+            self.allow.pack(fill="x", padx=24)
+            self.allow.set(server.settings.get("allow_edit", True))
+            self.allow.on_change = self._allow
 
         steps = Rounded(self, fill=COL["guide"], radius=14, padx=18, pady=12)
         steps.pack(fill="x", padx=22, pady=14)
@@ -436,6 +556,10 @@ class PhoneDialog(tk.Toplevel):
 
     def _auto(self, v):
         self.server.settings["autostart"] = bool(v)
+        save(self.server.settings)
+
+    def _allow(self, v):
+        self.server.settings["allow_edit"] = bool(v)
         save(self.server.settings)
 
     def _copy(self):

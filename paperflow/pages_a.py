@@ -20,6 +20,17 @@ from .widgets import (COL, LEVEL_COLOR, Rounded, draw_ring, make_list, round_rec
 # ==========================================================================
 # base classes
 # ==========================================================================
+def set_if_changed(field, value):
+    """Set a field only if it shows something else, so a field being
+    typed in keeps its cursor and undo history when the page refreshes."""
+    try:
+        same = field.get() == value
+    except Exception:  # noqa: BLE001
+        same = False
+    if not same:
+        field.set(value)
+
+
 class Page(tk.Frame):
     key = ""
     scroll = True
@@ -107,7 +118,7 @@ class Page(tk.Frame):
 
     def refresh(self):
         for f, path in self._bound:
-            f.set(M.get_path(self.app.model, path))
+            set_if_changed(f, M.get_path(self.app.model, path))
         self.on_refresh()
 
     def on_refresh(self):
@@ -139,6 +150,13 @@ class ItemBinder:
         for f, k in self.fields:
             f.set(M.get_path(item, k) if item is not None else "")
             f.set_enabled(item is not None)
+
+    def reload(self):
+        """Show the same item's data again (after a change made on the
+        iPhone); unchanged fields keep their cursor and undo history."""
+        if self.item is not None:
+            for f, k in self.fields:
+                set_if_changed(f, M.get_path(self.item, k))
 
 
 def grid_fields(parent, fields, cols=2):
