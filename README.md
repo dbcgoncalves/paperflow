@@ -126,6 +126,18 @@ else gets "not found", and **New private link** cuts off every phone that
 had the old one. Untick **Allow changes from the iPhone** to make the page
 view only again. Option: turn it on automatically when PaperFlow opens.
 
+### When the Mac is off: the iPhone copy in iCloud Drive
+
+The live page needs the computer on. So PaperFlow also keeps a read-only
+copy of all your papers in **iCloud Drive > PaperFlow on iPhone >
+PaperFlow.html**, rewritten a few seconds after any change and when you
+quit. On the iPhone open it from the **Files** app (tap a paper, then a
+part: Status, 3-Point, Logic, Slides, Paper, Figures, Review). It works with
+the Mac off, and offline once iCloud has downloaded it (long-press >
+*Keep Downloaded*). Figures and formulas are inside the file; nothing can be
+changed from it. Turn it off with **File > Keep iPhone Copy in iCloud
+Drive**; **File > Show iPhone Copy in Finder** opens the folder.
+
 ## The Method (guide)
 
 **The Method** in the Library sidebar (also Help > The Method, and "Read

@@ -281,6 +281,8 @@ class LibraryWindow(tk.Tk):
         if self.phone.settings.get("autostart"):
             self.phone.start()
         self._phone_dialog = None
+        from .offline import Keeper
+        self.offline = Keeper(self)
         self.refresh()
         self.after(1200, self.check_updates)
         self.after(2500, self._refresh_shortcuts)
@@ -398,6 +400,13 @@ class LibraryWindow(tk.Tk):
                        command=self.new_paper)
         fm.add_command(label="Import Paper File…", command=self.import_file)
         fm.add_command(label="Show on iPhone…", command=lambda: self.show_phone())
+        from . import offline as OFF
+        self._offline_var = tk.BooleanVar(value=OFF.enabled())
+        fm.add_checkbutton(label="Keep iPhone Copy in iCloud Drive",
+                           variable=self._offline_var,
+                           command=self.toggle_offline)
+        fm.add_command(label="Show iPhone Copy in Finder",
+                       command=self.show_offline)
         fm.add_command(label="Add the Worked Example", command=self.add_example)
         fm.add_separator()
         fm.add_command(label="Change Library Folder…",
@@ -1003,10 +1012,43 @@ class LibraryWindow(tk.Tk):
                 w.close(save=True, notify=False)
             except tk.TclError:
                 pass
+        try:   # leave the iPhone copy up to date for when the Mac is off
+            from . import offline as OFF
+            if OFF.enabled():
+                OFF.write()
+        except Exception:  # noqa: BLE001
+            pass
         try:
             self.destroy()
         except tk.TclError:
             pass
+
+    def toggle_offline(self):
+        from . import offline as OFF
+        on = bool(self._offline_var.get())
+        if on and OFF.target_dir() is None:
+            self._offline_var.set(False)
+            messagebox.showinfo(
+                "iCloud Drive is off",
+                "Turn on iCloud Drive on this Mac (System Settings > your "
+                "name > iCloud > iCloud Drive), then try again.", parent=self)
+            return
+        OFF.set_enabled(on)
+        if on:
+            self.offline.run()
+
+    def show_offline(self):
+        from . import offline as OFF
+        d = OFF.target_dir()
+        if d is None:
+            messagebox.showinfo(
+                "iCloud Drive is off",
+                "Turn on iCloud Drive on this Mac (System Settings > your "
+                "name > iCloud > iCloud Drive) to keep an iPhone copy.",
+                parent=self)
+            return
+        self.offline.run(wait=True)
+        reveal(str(d))
 
     def show_phone(self):
         from .phone import PhoneDialog
