@@ -59,14 +59,60 @@ def save(s: dict) -> None:
     SETTINGS.write_text(json.dumps(s, indent=2), encoding="utf-8")
 
 
+def _is_tailscale(ip: str) -> bool:
+    try:
+        a, b = (int(x) for x in ip.split(".")[:2])
+    except ValueError:
+        return False
+    return a == 100 and 64 <= b <= 127        # 100.64.0.0/10
+
+
+def _tailscale_ips() -> list[str]:
+    """This computer's Tailscale address(es), if Tailscale is connected.
+
+    The Wi-Fi lookups below rarely see it on a Mac (Tailscale sits on a
+    separate utun interface), so ask the Tailscale app, then the system's
+    interface list."""
+    found = []
+    for cmd in (["tailscale", "ip", "-4"],
+                ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+                 "ip", "-4"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            found += [l.strip() for l in r.stdout.splitlines()
+                      if _is_tailscale(l.strip())]
+            if found:
+                return found
+    for cmd in (["ifconfig"], ["ip", "-4", "-o", "addr"]):
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        for tok in r.stdout.replace("/", " ").split():
+            if tok.count(".") == 3 and _is_tailscale(tok):
+                found.append(tok)
+        if found:
+            break
+    return found
+
+
 def addresses() -> list[tuple[str, str]]:
-    """(label, host) pairs at which the iPhone may reach this computer."""
+    """(label, host) pairs at which the iPhone may reach this computer.
+
+    Tailscale comes first when it is connected: its link works on the same
+    Wi-Fi and from anywhere, so the QR code and a Home Screen icon made from
+    it keep working away from the lab."""
     out, seen = [], set()
 
     def add(label, host):
         if host and host not in seen:
             seen.add(host)
             out.append((label, host))
+    for ip in _tailscale_ips():
+        add("Tailscale (anywhere)", ip)
     if sys.platform == "darwin":  # Bonjour name: survives IP changes
         try:
             r = subprocess.run(["scutil", "--get", "LocalHostName"],
@@ -92,8 +138,7 @@ def addresses() -> list[tuple[str, str]]:
     for ip in ips:
         if ip.startswith("127."):
             continue
-        a, b = (int(x) for x in ip.split(".")[:2])
-        if a == 100 and 64 <= b <= 127:       # Tailscale range
+        if _is_tailscale(ip):
             add("Tailscale (anywhere)", ip)
         else:
             add("Wi-Fi (address)", ip)
