@@ -25,6 +25,7 @@ import urllib.parse
 from pathlib import Path
 
 from . import checks as C
+from . import drafting as D
 from . import guide as G
 from . import latex as L
 from . import model as M
@@ -51,9 +52,17 @@ FIELDS = {
     "meta.word_limit": ("Word limit (body)", "line"),
     "meta.abstract_word_limit": ("Abstract word limit", "line"),
     "meta.notes": ("Notes", "text"),
-    "three_point.value": ("Value", "text"),
-    "three_point.trick": ("Trick", "text"),
-    "three_point.problem": ("Problem", "text"),
+    "three_point.superiority": ("Superiority over the most relevant "
+                                "literature", "text"),
+    "three_point.single_word": ("The catch in a single word (noun)", "line"),
+    "three_point.value": ("A. Value", "text"),
+    "three_point.value_kind": ("Kind of Value", "choice", G.VALUE_KINDS),
+    "three_point.trick": ("B. Trick", "text"),
+    "three_point.trick_kind": ("Kind of Trick", "choice", G.TRICK_KINDS),
+    "three_point.problem": ("C. Solved Problem", "text"),
+    "three_point.problem_negated": ("D. Value + no / not", "text"),
+    "three_point.problem_positive": ("E. D without no / not (same meaning)",
+                                     "text"),
     "logic.cause": ("Cause", "text"),
     "logic.effect": ("Effect", "text"),
     "logic.reality": ("Problem (reality)", "text"),
@@ -151,7 +160,29 @@ def _opts(options):
     return [(o, o) if isinstance(o, str) else o for o in options or []]
 
 
-TABS = [("overview", "Status"), ("logic", "Logic"), ("slides", "Slides"),
+# short guidance shown under the edit box (from the desktop stage)
+HINTS = {
+    "three_point.value": "First / best in the world: how does it make users "
+                         "happy? A noun phrase of at most about 80 characters.",
+    "three_point.trick": "The solution that realises the Value, your "
+                         "novelty. A noun phrase of at most about 80 "
+                         "characters.",
+    "three_point.problem": "Negative; found in the most relevant "
+                           "conventional work. A noun phrase of at most about "
+                           "80 characters.",
+    "three_point.superiority": "Step 1: what is superior compared with the "
+                               "most relevant literature.",
+    "three_point.single_word": "Step 2: ONE word (a noun) that is the catch. "
+                               "Step 3: sharpen it and re-confirm it is first "
+                               "in the world.",
+    "three_point.problem_negated": "Write the Value with 'no' or 'not'.",
+    "three_point.problem_positive": "Say the same as D without 'no/not' (it "
+                                    "may not exist). Use D or E to sharpen C.",
+}
+LIMITS = {"three_point.value": 80, "three_point.trick": 80,
+          "three_point.problem": 80}
+
+TABS = [("overview", "Status"), ("three_point", "3-Point"), ("logic", "Logic"), ("slides", "Slides"),
         ("manuscript", "Paper"), ("figures", "Figures"), ("review", "Review")]
 
 
@@ -304,7 +335,49 @@ class PaperFlowPhone:
             return self._post_toggle(e, form, back)
         if path == "slide":
             return self._post_slide(e, key, form, back)
+        if path == "tp":
+            return self._post_tp(e, form, back)
         return "Not found", "", 404
+
+    def _post_tp(self, e, form, back):
+        """3-Point helpers, as the buttons on the computer do."""
+        op = form.get("op")
+
+        def change(p):
+            tp = p["three_point"]
+            if op == "fill_d":
+                if not tp["value"].strip():
+                    return {}
+                new = D.compose_solved_problem(tp["value"])
+                if tp["problem_negated"] == new:
+                    return {"changed": False}
+                tp["problem_negated"] = new
+            elif op == "e_to_c":
+                new = (tp["problem_positive"].strip()
+                       or tp["problem_negated"].strip())
+                if not new or tp["problem"] == new:
+                    return {"changed": False}
+                tp["problem"] = new
+            elif op == "snapshot":
+                import datetime as _dt
+                tp["history"].append({
+                    "time": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                    "value": tp["value"], "trick": tp["trick"],
+                    "problem": tp["problem"],
+                    "note": " ".join(form.get("note", "").split())})
+            elif op == "restore":
+                i = form.get("i", "")
+                h = tp["history"]
+                if not i.isdigit() or int(i) >= len(h) or \
+                        h[int(i)].get("time") != form.get("t"):
+                    return {}
+                for k in ("value", "trick", "problem"):
+                    tp[k] = h[int(i)][k]
+            else:
+                return {}
+            return {"changed": True}
+        self._apply(e["path"], change)
+        return "redirect", back
 
     def _post_save(self, e, key, form, back):
         f = form.get("f", "")
@@ -366,6 +439,13 @@ class PaperFlowPhone:
                 if bool(items[i].get("done")) == on:
                     return {"changed": False}
                 items[i]["done"] = on
+            elif what == "tp":
+                if k not in dict(M.THREE_POINT_CHECKS):
+                    return {}
+                checks = p["three_point"].setdefault("checks", {})
+                if bool(checks.get(k)) == on:
+                    return {"changed": False}
+                checks[k] = on
             elif what == "archived":
                 if bool(p["meta"].get("archived")) == on:
                     return {"changed": False}
@@ -485,17 +565,28 @@ class PaperFlowPhone:
             box = f"<input type='date' name='value' value='{E(value)}'>"
         else:
             cls = " class='long'" if kind == "long" else ""
+            if f in LIMITS:
+                cls += f" data-limit='{LIMITS[f]}'"
             box = f"<textarea name='value'{cls}>{E(value)}</textarea>"
         out.append(f"<div class='field'>{box}</div>")
         if sec is not None and L.is_latex(p):
             hint = (hint + " " if hint else "") + (
                 "LaTeX: $...$ for maths, \\cite{key}, \\ref{fig:1}. A blank "
                 "line starts a new paragraph.")
-        if kind in ("text", "long"):
+        if f in HINTS:
+            hint = HINTS[f]
+        if f in LIMITS:
+            hint += (f" <span data-count>{len(value.strip())}</span> / "
+                     f"{LIMITS[f]} characters.")
+        elif kind in ("text", "long"):
             n = C.word_count(value)
             hint = (hint + " " if hint else "") + f"{n} words when opened."
         if hint:
-            out.append(f"<div class='hint'>{E(hint)}</div>")
+            safe = E(hint)
+            if f in LIMITS:   # keep the live counter tag
+                safe = re.sub(r"&lt;span data-count&gt;(\d+)&lt;/span&gt;",
+                              r"<span data-count>\1</span>", safe)
+            out.append(f"<div class='hint'>{safe}</div>")
         out.append(f"<div class='btns'><a class='btn' href='{E(back)}'>Cancel"
                    "</a><button class='btn primary' type='submit'>Save</button>"
                    "</div></form>")
@@ -675,6 +766,7 @@ class PaperFlowPhone:
                       f"href='paper?id={_q(key)}&tab={t}'>{lab}</a>"
                       for t, lab in TABS)
         body = {"overview": self._overview, "logic": self._logic,
+                "three_point": self._three_point,
                 "slides": self._slides, "manuscript": self._manuscript,
                 "figures": self._figures, "review": self._review
                 }.get(tab, self._overview)(p, key, e)
@@ -735,6 +827,88 @@ class PaperFlowPhone:
                        f"</span></div><div class='bar'><i style='width:"
                        f"{v*100:.0f}%;background:{col}'></i></div></div></div>")
         out.append("</div>")
+        return "".join(out)
+
+    def _three_point(self, p, key, e):
+        tp = p["three_point"]
+        back = f"paper?id={_q(key)}&tab=three_point"
+        row = lambda f, **kw: self._erow(key, f, FIELDS[f][0], M.get_path(p, f),
+                                         back, **kw)
+        out = ["<h2>Find the Value</h2><div class='group'>",
+               row("three_point.superiority"), row("three_point.single_word"),
+               "</div><h2>3-Point Analysis sheet</h2><div class='group'>"]
+        for k, col, kind in (("value", "var(--orange)", "value_kind"),
+                             ("trick", "var(--blue)", "trick_kind"),
+                             ("problem", "var(--red)", None)):
+            n = len(tp[k].strip())
+            over = (f" <span style='color:var(--red)'>{n}/80</span>"
+                    if n > 80 else "")
+            out.append(self._erow(key, f"three_point.{k}",
+                                  FIELDS[f"three_point.{k}"][0], tp[k], back,
+                                  color=col).replace("</div>", over + "</div>", 1))
+            if kind:
+                out.append(row(f"three_point.{kind}", empty="not chosen"))
+        out.append("</div><h2>Solved Problem = opposite of the Value</h2>"
+                   "<div class='group'>")
+        out.append(row("three_point.problem_negated"))
+        out.append(row("three_point.problem_positive"))
+        out.append("</div>")
+        if self.editing:
+            out.append("<div class='btns'>")
+            for op, lab in (("fill_d", "D = 'No' + Value"),
+                            ("e_to_c", "Use E as Problem")):
+                out.append("<form method='post' action='tp' style='flex:1'>"
+                           + _hidden(id=key, op=op, back=back)
+                           + f"<button class='btn' type='submit' style='width:"
+                           f"100%'>{E(lab)}</button></form>")
+            out.append("</div>")
+        hints = C.three_point_hints(p)
+        col = {"ok": "var(--green)", "warn": "var(--orange)",
+               "info": "var(--muted)", "fail": "var(--red)"}
+        out.append("<h2>3-Point check sheet</h2><div class='group'>")
+        checks = tp.get("checks", {})
+        for k, lab in M.THREE_POINT_CHECKS:
+            lvl, msg = hints.get(k, ("info", ""))
+            r = self._toggle_row(key, "tp", k, lab, bool(checks.get(k)), back)
+            if msg:
+                r = r.replace(f"{E(lab)}</div>",
+                              f"{E(lab)}<div class='sub' style='color:{col[lvl]}'>"
+                              f"{C.LEVEL_ICON[lvl]} {E(msg)}</div></div>", 1)
+            out.append(r)
+        out.append("</div><h2>Snapshots</h2>")
+        if self.editing:
+            out.append("<form method='post' action='tp'>" + _hidden(
+                id=key, op="snapshot", back=back)
+                + "<div class='field'><input type='text' name='note' "
+                "placeholder='Note for this snapshot (optional)' "
+                "autocomplete='off'></div><div class='btns'><button class="
+                "'btn' type='submit'>Save snapshot of Value, Trick, Problem"
+                "</button></div></form><h2></h2>")
+        hist = tp.get("history", [])
+        if hist:
+            out.append("<div class='group'>")
+            for i in range(len(hist) - 1, -1, -1):
+                h = hist[i]
+                inner = (f"<div class='grow'><div class='sub'>{E(h.get('time', ''))}"
+                         f"{(', ' + E(h['note'])) if h.get('note') else ''}</div>"
+                         f"<div class='small'><b style='color:var(--orange)'>V</b> "
+                         f"{E(h['value'])}<br><b style='color:var(--blue)'>T</b> "
+                         f"{E(h['trick'])}<br><b style='color:var(--red)'>P</b> "
+                         f"{E(h['problem'])}</div></div>")
+                if self.editing:
+                    out.append(
+                        "<form method='post' action='tp' data-confirm='Replace "
+                        "the current Value, Trick and Problem with this "
+                        "snapshot?'>" + _hidden(id=key, op="restore", i=i,
+                                                t=h.get("time", ""), back=back)
+                        + f"<button class='row' type='submit' style='align-items:"
+                        f"flex-start'>{inner}<span class='sub' style='color:"
+                        "var(--blue)'>Restore</span></button></form>")
+                else:
+                    out.append(f"<div class='row'>{inner}</div>")
+            out.append("</div>")
+        elif not self.editing:
+            out.append("<div class='card muted'>No snapshots yet.</div>")
         return "".join(out)
 
     def _logic(self, p, key, e):

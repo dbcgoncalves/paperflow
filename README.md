@@ -95,7 +95,9 @@ you edit on the computer, and follows the iPhone's dark mode.
 
 You can also edit from the phone: tap any row with a **›** to change it.
 That covers the project details (status, journal, target date, title,
-authors, notes, archive), the 3-Point Analysis, the logic boxes and the
+authors, notes, archive), the whole 3-Point Analysis (its own tab: Value,
+Trick, Problem, their kinds, D and E, the check sheet with its hints, and
+snapshots), the logic boxes and the
 title, the slides (edit, add, reorder, delete, status), the text of every
 manuscript section and the four abstract pieces, figure titles, messages
 and descriptions, and the review and submission checklists. **New Paper**

@@ -234,7 +234,10 @@ var stamp=document.body.dataset.stamp;
 var editing=!!document.querySelector('form.edit');
 document.querySelectorAll('textarea').forEach(function(t){
 function fit(){t.style.height='auto';t.style.height=(t.scrollHeight+4)+'px'}
-t.addEventListener('input',fit);fit();});
+t.addEventListener('input',fit);fit();
+var c=document.querySelector('[data-count]');if(c&&t.dataset.limit){var lim=+t.dataset.limit;
+var upd=function(){var n=t.value.trim().length;c.textContent=n;c.style.color=n>lim?'var(--red)':''};
+t.addEventListener('input',upd);upd();}});
 document.querySelectorAll('form[data-confirm]').forEach(function(f){
 f.addEventListener('submit',function(e){if(!confirm(f.dataset.confirm))e.preventDefault()})});
 document.querySelectorAll('form').forEach(function(f){f.addEventListener('submit',function(){
