@@ -209,6 +209,13 @@ them to, so none is pushed off the right edge. Table columns shrink with
 their panel, field titles wrap, and rows of buttons wrap onto another line
 instead of being cut off.
 
+### Hiding the sidebar
+
+Click **‹** at the top right of the sidebar (or **View > Hide or Show
+Sidebar**, Ctrl-Cmd-S) to fold it into a thin strip and give the page the
+whole width. Click **☰** in the strip to bring it back. PaperFlow
+remembers your choice for the Library and for paper windows.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have

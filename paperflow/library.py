@@ -25,7 +25,8 @@ from . import model as M
 from . import updater
 from .widgets import (COL, IS_MAC, LineField, PillButton, Rounded, ScrollFrame,
                       SidebarItem, WrapLabel, draw_ring, init_theme, pill,
-                      round_rect, MIN_W, MIN_H, Responsive)
+                      round_rect, MIN_W, MIN_H, Responsive,
+                      SIDEBAR_ACCEL, SIDEBAR_KEY, remembered_sidebar)
 
 SETTINGS_FILE = Path.home() / ".paperflow" / "settings.json"
 DEFAULT_LIBRARY = Path.home() / "Documents" / "PaperFlow Library"
@@ -417,6 +418,10 @@ class LibraryWindow(tk.Tk):
         if not IS_MAC:  # on a Mac, Quit lives in the application menu
             fm.add_command(label="Quit PaperFlow", command=self.quit_all)
         mb.add_cascade(label="File", menu=fm)
+        vm = tk.Menu(mb, tearoff=0)
+        vm.add_command(label="Hide or Show Sidebar", accelerator=SIDEBAR_ACCEL,
+                       command=lambda: self.responsive.toggle_hidden())
+        mb.add_cascade(label="View", menu=vm)
         hm = tk.Menu(mb, tearoff=0)
         hm.add_command(label="Check for Updates\u2026",
                        command=lambda: self.check_updates(manual=True))
@@ -542,8 +547,12 @@ class LibraryWindow(tk.Tk):
         self.grid.bind("<Configure>", self._reflow)
         body.bind("<Configure>", self._fit_look, add="+")
         self._look_hidden = False
+        hidden, remember = remembered_sidebar("library")
         self.responsive = Responsive(self, side, sep, main, breakpoint=900,
-                                     on_mode=self._narrow_mode)
+                                     on_mode=self._narrow_mode, hidden=hidden,
+                                     on_user=remember)
+        self.bind(SIDEBAR_KEY, lambda e: (self.responsive.toggle_hidden(),
+                                          "break")[1])
 
     # ------------------------------------------------------------- data
     def refresh(self):
