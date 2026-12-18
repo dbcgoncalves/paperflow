@@ -343,7 +343,7 @@ class ManuscriptPage(Page):
         self.fix_sash(pane, 0.19, 0.66)
 
         fr, self.tree = make_tree(left, [("h", "Section"), ("w", "Words")],
-                                  [115, 58], height=12, stretch_col="h")
+                                  [115, 58], height=5, stretch_col="h")
         fr.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
         button_row(left, [("Add", self.add), ("Delete", self.delete)])
@@ -377,7 +377,7 @@ class ManuscriptPage(Page):
         self.tab = RadioField(right, "", [("slides", "Slides"),
                                           ("figures", "Figures"),
                                           ("refs", "References")])
-        self.tab.pack(anchor="w", pady=(0, 8))
+        self.tab.pack(fill="x", pady=(0, 8))
         self.tab.on_change = self._show_tab
         self.tabs = {k: tk.Frame(right, bg=COL["bg"])
                      for k in ("slides", "figures", "refs")}
@@ -722,7 +722,7 @@ class FiguresPage(Page):
         self.fix_sash(pane, 0.3)
         fr, self.tree = make_tree(left, [("n", "#"), ("t", "Figure"),
                                          ("c", "Checks")], [40, 200, 60],
-                                  height=12, stretch_col="t")
+                                  height=5, stretch_col="t")
         fr.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
         button_row(left, [("Add", self.add), ("Delete", self.delete),
