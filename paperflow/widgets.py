@@ -235,8 +235,12 @@ class WrapLabel(tk.Label):
         kw.setdefault("anchor", "w")
         kw.setdefault("font", "PF.body")
         super().__init__(parent, text=text, **kw)
-        self.bind("<Configure>", lambda e: self.configure(
-            wraplength=max(200, e.width - 8)))
+        self.bind("<Configure>", self._wrap)
+
+    def _wrap(self, e):
+        wl = max(60, e.width - 8)
+        if int(str(self.cget("wraplength")) or 0) != wl:
+            self.configure(wraplength=wl)
 
 
 def card(parent, title: str | None = None, subtitle: str | None = None):
@@ -355,13 +359,55 @@ def button(parent, text, command, kind="normal", **_kw):
                       {"small": "normal"}.get(kind, kind))
 
 
+class FlowRow(tk.Frame):
+    """A row of buttons that wraps onto further lines when the panel is too
+    narrow, instead of cutting the last buttons off."""
+
+    GAP_X, GAP_Y = 8, 8
+
+    def __init__(self, parent, **kw):
+        kw.setdefault("bg", _bg(parent))
+        super().__init__(parent, width=1, height=1, **kw)
+        self._lastw = 0
+        self.bind("<Configure>", self._on_conf)
+
+    def add(self, widget):
+        self._lastw = 0
+        self.after_idle(self.reflow)
+        return widget
+
+    def _on_conf(self, e):
+        if e.width != self._lastw:
+            self._lastw = e.width
+            self.reflow()
+
+    def reflow(self):
+        width = max(self.winfo_width(), 1)
+        if width <= 1:                         # not laid out yet
+            width = sum(c.winfo_reqwidth() + self.GAP_X
+                        for c in self.winfo_children())
+        x = y = line_h = 0
+        for c in self.winfo_children():
+            cw, ch = c.winfo_reqwidth(), c.winfo_reqheight()
+            if x and x + cw > width:
+                x, y = 0, y + line_h + self.GAP_Y
+                line_h = 0
+            c.place(x=x, y=y)
+            x += cw + self.GAP_X
+            line_h = max(line_h, ch)
+        h = y + line_h
+        if int(self.cget("height")) != h:
+            self.configure(height=max(h, 1))
+
+
 def button_row(parent, items, pady=(10, 0)):
     """items: list of (text, command[, kind])"""
-    row = tk.Frame(parent, bg=_bg(parent))
+    row = FlowRow(parent)
     row.pack(fill="x", pady=pady)
     for it in items:
         kind = it[2] if len(it) > 2 else "normal"
-        button(row, it[0], it[1], kind).pack(side="left", padx=(0, 8))
+        row.add(button(row, it[0], it[1], kind))
+    row.reflow()
     return row
 
 
@@ -375,8 +421,8 @@ class _Field:
 
 
 def _field_label(parent, text, bg):
-    return tk.Label(parent, text=text, bg=bg, fg=COL["text"],
-                    font="PF.body_b", anchor="w")
+    """Bold field title; wraps onto a second line in a narrow panel."""
+    return WrapLabel(parent, text, bg=bg, fg=COL["text"], font="PF.body_b")
 
 
 def _focus_ring(box, widget):
@@ -401,14 +447,15 @@ class TextField(tk.Frame, _Field):
         if label or counter:
             top = tk.Frame(self, bg=bg)
             top.pack(fill="x")
-            if label:
-                _field_label(top, label, bg).pack(side="left")
         else:
             top = self
         self.count_lbl = tk.Label(top, text="", bg=bg, fg=COL["tertiary"],
                                   font="PF.caption")
         if label or counter:
-            self.count_lbl.pack(side="right")
+            self.count_lbl.pack(side="right", anchor="n")
+            if label:   # after the counter, so the label is what wraps
+                _field_label(top, label, bg).pack(side="left", fill="x",
+                                                  expand=True)
         if hint:
             WrapLabel(self, hint, bg=bg, fg=COL["muted"],
                       font="PF.caption").pack(fill="x")
@@ -689,7 +736,20 @@ class RadioField(tk.Frame, _Field):
                             height=self.h, bg=bg, highlightthickness=0)
         self.cv.pack(side="left")
         self.cv.bind("<Button-1>", self._click)
+        self.natural = self.seg
+        self.cv.bind("<Configure>", self._fit)
         self._draw()
+
+    def _fit(self, e):
+        """Narrow panel: segments shrink to the visible width (the canvas
+        keeps asking for its full size, so it grows back by itself)."""
+        n = len(self.options)
+        avail = self.winfo_width() - self.cv.winfo_x()
+        seg = self.natural if avail <= 1 else \
+            max(24, min(self.natural, (avail - 4) / n))
+        if abs(seg - self.seg) > 0.5:
+            self.seg = seg
+            self._draw()
 
     def _click(self, e):
         if not self._enabled:
@@ -713,8 +773,10 @@ class RadioField(tk.Frame, _Field):
                            fill="#FFFFFF", outline="#D1D1D6")
             elif i and self.options[i - 1][0] != self._val:
                 c.create_line(x0, 6, x0, self.h - 6, fill="#C7C7CC")
+            small = self.seg < self.natural
             c.create_text(x0 + self.seg / 2, self.h / 2, text=d,
-                          font="PF.body_b" if sel else "PF.body",
+                          font=("PF.caption_b" if sel else "PF.caption")
+                          if small else ("PF.body_b" if sel else "PF.body"),
                           fill=COL["text"] if self._enabled else COL["tertiary"])
 
     def get(self):
@@ -927,9 +989,31 @@ def make_tree(parent, columns, widths, height=8, stretch_col=None):
                   radius=12, padx=4, pady=8, stretch=True)
     tree = ttk.Treeview(box.inner, columns=[c for c, _ in columns],
                         show="headings", height=height, selectmode="browse")
+    ids = [c for c, _ in columns]
     for (cid, head), w in zip(columns, widths):
         tree.heading(cid, text=head, anchor="w")
-        tree.column(cid, width=w, stretch=(cid == stretch_col), anchor="w")
+        tree.column(cid, width=w, stretch=False, anchor="w", minwidth=20)
+    total = sum(widths)
+    grow = stretch_col if stretch_col in ids else ids[-1]
+
+    def fit(e, last=[0]):
+        """Columns always fill the table exactly: narrower panel, every
+        column shrinks in proportion; wider, the main column takes the
+        extra space. Nothing is cut off on the right."""
+        avail = e.width - 2
+        if avail < 40 or avail == last[0]:
+            return
+        last[0] = avail
+        if avail >= total:
+            for cid, w in zip(ids, widths):
+                tree.column(cid, width=w + (avail - total if cid == grow else 0))
+            return
+        k = avail / total
+        new = [max(20, int(w * k)) for w in widths]
+        new[ids.index(grow)] += avail - sum(new)
+        for cid, w in zip(ids, new):
+            tree.column(cid, width=max(20, w))
+    tree.bind("<Configure>", fit, add="+")
     sb = AutoScrollbar(box.inner, command=tree.yview)
     tree.configure(yscrollcommand=sb.set)
     tree.pack(side="left", fill="both", expand=True)

@@ -204,6 +204,11 @@ after you pick a stage. Pages that don't fit the height scroll. In the
 Library, the search box moves under the title and the Quick Look panel
 narrows, then hides when the paper cards would not fit beside it.
 
+At any size, panels share the width by the proportions you last dragged
+them to, so none is pushed off the right edge. Table columns shrink with
+their panel, field titles wrap, and rows of buttons wrap onto another line
+instead of being cut off.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have

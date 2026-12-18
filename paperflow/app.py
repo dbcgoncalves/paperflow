@@ -162,6 +162,21 @@ class ProjectWindow(tk.Toplevel):
                    "primary").pack(anchor="w")
         foot = tk.Frame(side, bg=COL["side"])
         foot.pack(fill="x", padx=14, pady=(0, 14))
+        # short window: drop the "Up next" box so Save stays visible
+        self._next_box, self._next_shown = nb, True
+
+        def fit_side(e):
+            if self._next_shown:
+                need = foot.winfo_y() + foot.winfo_reqheight() + 14
+                if foot.winfo_y() > 0 and need > e.height:
+                    self._need_h = need
+                    self._next_shown = False
+                    nb.pack_forget()
+            elif e.height >= getattr(self, "_need_h", 0):
+                self._next_shown = True
+                nb.pack(fill="x", padx=12, pady=(0, 8), before=foot)
+        side.bind("<Configure>", lambda e: fit_side(e) if e.widget is side
+                  else None, add="+")
         self.save_lbl = tk.Label(foot, text="", bg=COL["side"],
                                  fg=COL["muted"], font="PF.caption", anchor="w")
         self.save_lbl.pack(side="left")

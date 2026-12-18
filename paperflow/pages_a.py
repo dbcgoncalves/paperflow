@@ -100,14 +100,29 @@ class Page(tk.Frame):
         pass
 
     def fix_sash(self, pane, *fractions):
-        """Place PanedWindow sashes at the given fractions once it is shown."""
+        """Keep PanedWindow sashes at these fractions of the width, also
+        when the window is resized; dragging a sash sets new fractions.
+        So every panel keeps its share and none is pushed off the right."""
+        fr = list(fractions)
+        state = {"w": 0}
+
         def apply(_e=None):
             w = pane.winfo_width()
-            if w > 50:
-                for i, f in enumerate(fractions):
+            if w > 50 and w != state["w"]:
+                state["w"] = w
+                for i, f in enumerate(fr):
                     pane.sashpos(i, int(w * f))
-                pane.unbind("<Configure>")
-        pane.bind("<Configure>", apply)
+
+        def dragged(_e=None):
+            w = pane.winfo_width()
+            if w > 50:
+                for i in range(len(fr)):
+                    try:
+                        fr[i] = pane.sashpos(i) / w
+                    except tk.TclError:
+                        pass
+        pane.bind("<Configure>", apply, add="+")
+        pane.bind("<ButtonRelease-1>", dragged, add="+")
 
     def bind_path(self, field, path, after=None):
         def cb(v):
@@ -829,7 +844,7 @@ class SlidesPage(Page):
                                          ("status", "Status"),
                                          ("prep", "Prep."),
                                          ("section", "→ Section")],
-                                  [34, 200, 170, 60, 44, 120], height=14,
+                                  [34, 200, 170, 60, 44, 120], height=5,
                                   stretch_col="title")
         fr.pack(fill="both", expand=True)
         self.tree.bind("<<TreeviewSelect>>", self.on_select)
@@ -868,11 +883,13 @@ class SlidesPage(Page):
                "figures")
         row = tk.Frame(c, bg=COL["card"])
         row.pack(fill="x")
-        self.status_f = ComboField(row, "Status", STATUS, width=12)
-        self.status_f.pack(side="left", padx=(0, 12))
+        row.columnconfigure(0, weight=2, uniform="s")
+        row.columnconfigure(1, weight=3, uniform="s")
+        self.status_f = ComboField(row, "Status", STATUS, width=6)
+        self.status_f.grid(row=0, column=0, sticky="new", padx=(0, 12))
         b.bind(self.status_f, "status")
-        self.section_f = ComboField(row, "Grows into section", [], width=28)
-        self.section_f.pack(side="left")
+        self.section_f = ComboField(row, "Grows into section", [], width=6)
+        self.section_f.grid(row=0, column=1, sticky="new")
         b.bind(self.section_f, "section")
         self.binder.load(None)
 
