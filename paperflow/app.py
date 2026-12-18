@@ -17,7 +17,8 @@ from .pages_a import DashboardPage, LogicPage, SlidesPage, ThreePointPage, Title
 from .pages_b import (AbstractPage, FiguresPage, IntroPage, ManuscriptPage,
                       ReviewPage, SubmissionPage, TerminologyPage)
 from .library import accel
-from .widgets import (COL, MIN_H, MIN_W, PillButton, Responsive, Rounded,
+from .widgets import (COL, MIN_H, MIN_W, SIDEBAR_ACCEL, SIDEBAR_KEY,
+                      PillButton, Responsive, Rounded, remembered_sidebar,
                       SidebarItem, round_rect)
 
 APP_NAME = "PaperFlow"
@@ -102,6 +103,9 @@ class ProjectWindow(tk.Toplevel):
         vm = tk.Menu(mb, tearoff=0)
         vm.add_command(label="Manuscript Preview", accelerator=accel("Shift-P") if sys.platform == "darwin" else "Ctrl+Shift+P",
                        command=self.open_preview)
+        vm.add_separator()
+        vm.add_command(label="Hide or Show Sidebar", accelerator=SIDEBAR_ACCEL,
+                       command=lambda: self.responsive.toggle_hidden())
         mb.add_cascade(label="View", menu=vm)
         wm = tk.Menu(mb, tearoff=0)
         wm.configure(postcommand=lambda: self.library._fill_win_menu(wm, self))
@@ -191,7 +195,11 @@ class ProjectWindow(tk.Toplevel):
                                   anchor="w", padx=24, pady=4)
         self.statusbar.pack(fill="x", side="bottom")
         # half screen or Split View: the stage list folds into a menu button
-        self.responsive = Responsive(self, side, sep, right, breakpoint=900)
+        hidden, remember = remembered_sidebar("paper")
+        self.responsive = Responsive(self, side, sep, right, breakpoint=900,
+                                     hidden=hidden, on_user=remember)
+        self.bind(SIDEBAR_KEY, lambda e: (self.responsive.toggle_hidden(),
+                                          "break")[1])
 
     def _paint_nav(self):
         prog = C.stage_progress(self.model)

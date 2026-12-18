@@ -1112,21 +1112,44 @@ def pill(parent, text, fg, bg, font="PF.caption_b"):
 MIN_W, MIN_H = 480, 380      # smallest window size; macOS tiling may go here
 
 
-class Responsive:
-    """Lets a window with a sidebar work at any width.
+SIDEBAR_KEY = "<Control-Command-s>" if IS_MAC else "<Control-Alt-s>"
+SIDEBAR_ACCEL = "Ctrl-Command-S" if IS_MAC else "Ctrl+Alt+S"
 
-    Below *breakpoint* pixels the sidebar is replaced by a thin rail with a
-    menu button; the button shows the sidebar over the content, and it hides
-    again after a choice (``hide_overlay``) or a second click. Each change
-    of mode calls on_mode(narrow) so the window can tighten other parts."""
+
+def remembered_sidebar(name):
+    """(hidden, on_user) for Responsive: remembers per window kind whether
+    you hid the sidebar, in the app's settings file."""
+    from .library import load_settings, save_settings
+    key = f"sidebar_hidden_{name}"
+
+    def save(hidden):
+        st = load_settings()
+        st[key] = bool(hidden)
+        save_settings(st)
+    return bool(load_settings().get(key)), save
+
+
+class Responsive:
+    """Lets a window with a sidebar work at any width, and lets you hide it.
+
+    The sidebar folds into a thin rail with a menu button (\u2630) when the
+    window is narrower than *breakpoint*, or when you hide it yourself with
+    the \u2039 button at its top, View > Hide Sidebar or Ctrl-Cmd-S. In a
+    wide window the rail button brings it back; in a narrow one it shows
+    the sidebar over the content until you pick something. on_mode(narrow)
+    is called when the window crosses the breakpoint; on_user(hidden) when
+    you hide or show the sidebar yourself (to remember it)."""
 
     RAIL_W = 44
 
-    def __init__(self, win, side, sep, before, breakpoint=880, on_mode=None):
+    def __init__(self, win, side, sep, before, breakpoint=880, on_mode=None,
+                 hidden=False, on_user=None):
         self.win, self.side, self.sep, self.before = win, side, sep, before
-        self.bp, self.on_mode = breakpoint, on_mode
+        self.bp, self.on_mode, self.on_user = breakpoint, on_mode, on_user
         self.width = int(side.cget("width"))
         self.narrow = False
+        self.user_hidden = bool(hidden)
+        self.collapsed = False
         self.overlay = False
         self.rail = tk.Frame(win, bg=COL["side"], width=self.RAIL_W)
         self.rail.pack_propagate(False)
@@ -1134,8 +1157,20 @@ class Responsive:
                             fg=COL["text"], font="PF.title3", cursor="hand2")
         self.btn.pack(pady=(16, 0))
         self.btn.bind("<Button-1>", lambda e: self.toggle())
+        # hide button, top right corner of the sidebar
+        self.hide_btn = tk.Label(side, text="\u2039", bg=COL["side"],
+                                 fg=COL["muted"], font="PF.title2",
+                                 cursor="hand2")
+        self.hide_btn.place(relx=1.0, x=-10, y=14, anchor="ne")
+        self.hide_btn.bind("<Button-1>", lambda e: self.set_hidden(True))
+        self.hide_btn.bind("<Enter>", lambda e: self.hide_btn.configure(
+            fg=COL["accent"]))
+        self.hide_btn.bind("<Leave>", lambda e: self.hide_btn.configure(
+            fg=COL["muted"]))
         self._job = None
         win.bind("<Configure>", self._on_configure, add="+")
+        if self.user_hidden:
+            self._layout()
 
     def _on_configure(self, e):
         if e.widget is not self.win:
@@ -1146,11 +1181,19 @@ class Responsive:
     def _apply(self):
         self._job = None
         narrow = self.win.winfo_width() < self.bp
-        if narrow == self.narrow:
+        if narrow != self.narrow:
+            self.narrow = narrow
+            self._layout()
+            if self.on_mode:
+                self.on_mode(narrow)
+
+    def _layout(self):
+        collapsed = self.narrow or self.user_hidden
+        if collapsed == self.collapsed:
             return
-        self.narrow = narrow
+        self.collapsed = collapsed
         self.hide_overlay()
-        if narrow:
+        if collapsed:
             self.side.pack_forget()
             self.sep.pack_forget()
             self.rail.pack(side="left", fill="y", before=self.before)
@@ -1158,10 +1201,25 @@ class Responsive:
             self.rail.pack_forget()
             self.side.pack(side="left", fill="y", before=self.before)
             self.sep.pack(side="left", fill="y", before=self.before)
-        if self.on_mode:
-            self.on_mode(narrow)
+
+    def set_hidden(self, hidden: bool):
+        """Hide or show the sidebar by choice (kept while the window is
+        wide; a narrow window always folds it)."""
+        self.user_hidden = bool(hidden)
+        self._layout()
+        if self.on_user:
+            self.on_user(self.user_hidden)
+
+    def toggle_hidden(self):
+        if self.narrow:
+            self.toggle()
+        else:
+            self.set_hidden(not self.user_hidden)
 
     def toggle(self):
+        if not self.narrow:            # wide window: bring the sidebar back
+            self.set_hidden(False)
+            return
         if self.overlay:
             self.hide_overlay()
         else:
