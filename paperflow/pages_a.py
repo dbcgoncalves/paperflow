@@ -44,8 +44,10 @@ class Page(tk.Frame):
             self.sf.pack(fill="both", expand=True)
             self.body = self.sf.inner
         else:
-            self.body = tk.Frame(self, bg=COL["bg"])
-            self.body.pack(fill="both", expand=True)
+            # fills the window; scrolls only if the window is too short
+            self.outer = ScrollFrame(self, fill=True)
+            self.outer.pack(fill="both", expand=True)
+            self.body = self.outer.inner
         self._header()
         gb = guide_box(self.body, G.SHORT[self.key])
         button(gb.inner, "Read more in The Method  \u203a",
@@ -65,7 +67,6 @@ class Page(tk.Frame):
         ic.create_text(23, 23, text=glyph, fill="white", font="PF.title2")
         ic.pack(side="left", padx=(0, 14))
         txt = tk.Frame(hdr, bg=COL["bg"])
-        txt.pack(side="left", fill="x", expand=True)
         phase = G.PHASE_OF.get(self.key, "")
         sub = (f"Step {i} of {len(keys) - 1}, {phase}" if i
                else "Overview")
@@ -88,6 +89,8 @@ class Page(tk.Frame):
             prev_btn.configure(state="disabled")
         if i == len(keys) - 1:
             next_btn.configure(state="disabled")
+        # packed after the buttons: a narrow window cuts the title, not them
+        txt.pack(side="left", fill="x", expand=True)
 
     @property
     def m(self) -> dict:
