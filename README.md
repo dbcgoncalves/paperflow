@@ -195,6 +195,15 @@ automatically with the update; without it, maths is shown as text.
 Line breaks and page layout are LaTeX's job in Overleaf: the preview is for
 content, order and numbering.
 
+## Small windows (half screen, Split View)
+
+Windows can be made as small as 480 x 380, for example tiled to half the
+screen. Below about 900 pixels wide, the sidebar folds into a thin strip
+with a menu button (☰) that shows it over the page and hides it again
+after you pick a stage. Pages that don't fit the height scroll. In the
+Library, the search box moves under the title and the Quick Look panel
+narrows, then hides when the paper cards would not fit beside it.
+
 ## Library: many papers at once
 
 PaperFlow opens on the **Library**, which lists every paper you have
