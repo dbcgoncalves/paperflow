@@ -17,7 +17,8 @@ from .pages_a import DashboardPage, LogicPage, SlidesPage, ThreePointPage, Title
 from .pages_b import (AbstractPage, FiguresPage, IntroPage, ManuscriptPage,
                       ReviewPage, SubmissionPage, TerminologyPage)
 from .library import accel
-from .widgets import COL, PillButton, Rounded, SidebarItem, round_rect
+from .widgets import (COL, MIN_H, MIN_W, PillButton, Responsive, Rounded,
+                      SidebarItem, round_rect)
 
 APP_NAME = "PaperFlow"
 PAGE_CLASSES = {c.key: c for c in (
@@ -33,7 +34,7 @@ class ProjectWindow(tk.Toplevel):
         super().__init__(library)
         self.library, self.path = library, path
         self.geometry("1360x880")
-        self.minsize(1050, 650)
+        self.minsize(MIN_W, MIN_H)
         self.configure(bg=COL["bg"])
         self.dirty = False
         self.pages: dict = {}
@@ -116,7 +117,8 @@ class ProjectWindow(tk.Toplevel):
         side = tk.Frame(self, bg=COL["side"], width=264)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tk.Frame(self, bg=COL["separator"], width=1).pack(side="left", fill="y")
+        sep = tk.Frame(self, bg=COL["separator"], width=1)
+        sep.pack(side="left", fill="y")
         brand = tk.Frame(side, bg=COL["side"])
         brand.pack(fill="x", padx=16, pady=(18, 10))
         logo = tk.Canvas(brand, width=34, height=34, bg=COL["side"],
@@ -173,6 +175,8 @@ class ProjectWindow(tk.Toplevel):
                                   fg=COL["tertiary"], font="PF.caption",
                                   anchor="w", padx=24, pady=4)
         self.statusbar.pack(fill="x", side="bottom")
+        # half screen or Split View: the stage list folds into a menu button
+        self.responsive = Responsive(self, side, sep, right, breakpoint=900)
 
     def _paint_nav(self):
         prog = C.stage_progress(self.model)
@@ -191,10 +195,12 @@ class ProjectWindow(tk.Toplevel):
         page = self.pages[key]
         page.refresh()
         page.pack(fill="both", expand=True)
-        if getattr(page, "sf", None):
-            page.sf.to_top()
+        for sf in (getattr(page, "sf", None), getattr(page, "outer", None)):
+            if sf is not None:
+                sf.to_top()
         self.current = key
         self._paint_nav()
+        self.responsive.hide_overlay()
 
     def next_stage(self) -> str:
         prog = C.stage_progress(self.model)

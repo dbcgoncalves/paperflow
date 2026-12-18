@@ -761,8 +761,12 @@ class AutoScrollbar(ttk.Scrollbar):
 class ScrollFrame(tk.Frame):
     """Vertically scrollable container; put children in ``.inner``."""
 
-    def __init__(self, parent, bg=COL["bg"]):
+    def __init__(self, parent, bg=COL["bg"], fill=False):
+        """fill=True: the content is stretched to the full height like a
+        plain frame, and only scrolls when the window is too short for it
+        (a half-screen window)."""
         super().__init__(parent, bg=bg)
+        self.fill = fill
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0,
                                 yscrollincrement=1)
         self.vsb = AutoScrollbar(self, command=self.canvas.yview)
@@ -773,17 +777,41 @@ class ScrollFrame(tk.Frame):
         self.canvas.pack(side="left", fill="both", expand=True)
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(
             scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(
-            self._win, width=e.width))
+        self.canvas.bind("<Configure>", self._fit)
+
+    def _fit(self, e=None):
+        w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
+        if self.fill:
+            # below FILL_MIN the page scrolls; above, it fits like before
+            need = min(self.inner.winfo_reqheight(), self.FILL_MIN)
+            self.canvas.itemconfigure(self._win, width=w, height=max(h, need))
+            self.canvas.configure(scrollregion=(0, 0, w, max(h, need)))
+        else:
+            self.canvas.itemconfigure(self._win, width=w)
 
     # Smooth scrolling: every event only adds to a pixel target; a single
     # ~60 fps loop moves the page part of the way there on each frame. This
     # merges floods of trackpad events into one redraw per frame and turns
     # the discrete steps of a wheel mouse into a short eased glide.
+    FILL_MIN = 600       # fill=True: tallest height the content may need
     FRAME_MS = 16
     EASE = 0.35          # fraction of the remaining distance per frame
     LINE_PX = 18         # pixels per Tk 8.6 macOS wheel "line"
     NOTCH_PX = 70        # pixels per wheel-mouse notch
+
+    @classmethod
+    def pixels(cls, e):
+        if e.num == 4:
+            return -cls.NOTCH_PX
+        if e.num == 5:
+            return cls.NOTCH_PX
+        if abs(e.delta) >= 120:
+            return -e.delta / 120 * cls.NOTCH_PX
+        return -e.delta * cls.LINE_PX
+
+    def can_move(self, px):
+        top, bottom = self.canvas.yview()
+        return (px < 0 and top > 0.0) or (px > 0 and bottom < 1.0)
 
     def scroll(self, e):
         if e.num == 4:
@@ -854,11 +882,17 @@ def install_wheel(root):
                     return
             except tk.TclError:
                 pass
-        node = w
-        while node is not None and not isinstance(node, ScrollFrame):
+        px = ScrollFrame.pixels(e)
+        node, first = w, None
+        while node is not None:
+            if isinstance(node, ScrollFrame):
+                first = first or node
+                if node.can_move(px):
+                    node._push(px)
+                    return
             node = getattr(node, "master", None)
-        if node is not None:
-            node.scroll(e)
+        if first is not None:
+            first._push(px)
     for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
         root.bind_all(seq, handler, add="+")
 
@@ -874,10 +908,11 @@ def install_wheel(root):
         if dy >= 0x8000:
             dy -= 0x10000
         node = w
-        while node is not None and not isinstance(node, ScrollFrame):
+        while node is not None and dy:
+            if isinstance(node, ScrollFrame) and node.can_move(-dy):
+                node.scroll_pixels(dy)
+                return
             node = getattr(node, "master", None)
-        if node is not None and dy:
-            node.scroll_pixels(dy)
     try:
         root.bind_all("<TouchpadScroll>", touchpad, add="+")
     except tk.TclError:
@@ -985,3 +1020,73 @@ def pill(parent, text, fg, bg, font="PF.caption_b"):
     round_rect(cv, 0, 0, w, h, h / 2, fill=bg, outline=bg)
     cv.create_text(w / 2, h / 2, text=text, fill=fg, font=font)
     return cv
+
+
+# --------------------------------------------------------------------------
+# narrow windows (half screen, Split View)
+# --------------------------------------------------------------------------
+MIN_W, MIN_H = 480, 380      # smallest window size; macOS tiling may go here
+
+
+class Responsive:
+    """Lets a window with a sidebar work at any width.
+
+    Below *breakpoint* pixels the sidebar is replaced by a thin rail with a
+    menu button; the button shows the sidebar over the content, and it hides
+    again after a choice (``hide_overlay``) or a second click. Each change
+    of mode calls on_mode(narrow) so the window can tighten other parts."""
+
+    RAIL_W = 44
+
+    def __init__(self, win, side, sep, before, breakpoint=880, on_mode=None):
+        self.win, self.side, self.sep, self.before = win, side, sep, before
+        self.bp, self.on_mode = breakpoint, on_mode
+        self.width = int(side.cget("width"))
+        self.narrow = False
+        self.overlay = False
+        self.rail = tk.Frame(win, bg=COL["side"], width=self.RAIL_W)
+        self.rail.pack_propagate(False)
+        self.btn = tk.Label(self.rail, text="\u2630", bg=COL["side"],
+                            fg=COL["text"], font="PF.title3", cursor="hand2")
+        self.btn.pack(pady=(16, 0))
+        self.btn.bind("<Button-1>", lambda e: self.toggle())
+        self._job = None
+        win.bind("<Configure>", self._on_configure, add="+")
+
+    def _on_configure(self, e):
+        if e.widget is not self.win:
+            return
+        if self._job is None:
+            self._job = self.win.after(30, self._apply)
+
+    def _apply(self):
+        self._job = None
+        narrow = self.win.winfo_width() < self.bp
+        if narrow == self.narrow:
+            return
+        self.narrow = narrow
+        self.hide_overlay()
+        if narrow:
+            self.side.pack_forget()
+            self.sep.pack_forget()
+            self.rail.pack(side="left", fill="y", before=self.before)
+        else:
+            self.rail.pack_forget()
+            self.side.pack(side="left", fill="y", before=self.before)
+            self.sep.pack(side="left", fill="y", before=self.before)
+        if self.on_mode:
+            self.on_mode(narrow)
+
+    def toggle(self):
+        if self.overlay:
+            self.hide_overlay()
+        else:
+            self.side.place(x=self.RAIL_W, y=0, relheight=1.0,
+                            width=self.width)
+            self.side.lift()
+            self.overlay = True
+
+    def hide_overlay(self):
+        if self.overlay:
+            self.side.place_forget()
+            self.overlay = False

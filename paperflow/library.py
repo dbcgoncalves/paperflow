@@ -25,7 +25,7 @@ from . import model as M
 from . import updater
 from .widgets import (COL, IS_MAC, LineField, PillButton, Rounded, ScrollFrame,
                       SidebarItem, WrapLabel, draw_ring, init_theme, pill,
-                      round_rect)
+                      round_rect, MIN_W, MIN_H, Responsive)
 
 SETTINGS_FILE = Path.home() / ".paperflow" / "settings.json"
 DEFAULT_LIBRARY = Path.home() / "Documents" / "PaperFlow Library"
@@ -251,7 +251,7 @@ class LibraryWindow(tk.Tk):
         super().__init__()
         self.title("PaperFlow Library")
         self.geometry("1280x820")
-        self.minsize(980, 620)
+        self.minsize(MIN_W, MIN_H)
         self.configure(bg=COL["bg"])
         init_theme(self)
         try:  # app icon for every window (and the Dock on macOS)
@@ -450,7 +450,8 @@ class LibraryWindow(tk.Tk):
         side = tk.Frame(self, bg=COL["side"], width=244)
         side.pack(side="left", fill="y")
         side.pack_propagate(False)
-        tk.Frame(self, bg=COL["separator"], width=1).pack(side="left", fill="y")
+        sep = tk.Frame(self, bg=COL["separator"], width=1)
+        sep.pack(side="left", fill="y")
         brand = tk.Frame(side, bg=COL["side"])
         brand.pack(fill="x", padx=16, pady=(18, 14))
         logo = tk.Canvas(brand, width=34, height=34, bg=COL["side"],
@@ -506,20 +507,23 @@ class LibraryWindow(tk.Tk):
         hdr = tk.Frame(main, bg=COL["bg"])
         hdr.pack(fill="x", padx=26, pady=(22, 12))
         txt = tk.Frame(hdr, bg=COL["bg"])
-        txt.pack(side="left")
         tk.Label(txt, text="LIBRARY", bg=COL["bg"], fg=COL["tertiary"],
                  font="PF.caption_b", anchor="w").pack(fill="x")
         self.h_title = tk.Label(txt, text="", bg=COL["bg"], fg=COL["text"],
                                 font="PF.largetitle", anchor="w")
         self.h_title.pack(fill="x")
+        # buttons first, so a narrow window cuts the title, never a button
         PillButton(hdr, "+  New Paper", self.new_paper, "primary").pack(
             side="right", anchor="s")
         PillButton(hdr, "\u25AF  Show on iPhone", self.show_phone).pack(
             side="right", anchor="s", padx=(0, 10))
         self.hdr_caption = txt.winfo_children()[0]
-        self.search = LineField(hdr, width=28,
+        self.hdr, self._hdr_txt = hdr, txt
+        self.search_row = tk.Frame(main, bg=COL["bg"])
+        self.search = LineField(main, width=28,
                                 placeholder="Search title, journal, value…")
-        self.search.pack(side="right", padx=12, anchor="s")
+        self.search.pack(in_=hdr, side="right", padx=12, anchor="s")
+        txt.pack(side="left", fill="x", expand=True)
         self.search.on_change = lambda v: self._rebuild_cards()
 
         self.banner_host = tk.Frame(main, bg=COL["bg"])
@@ -536,6 +540,10 @@ class LibraryWindow(tk.Tk):
         self.grid = tk.Frame(self.grid_sf.inner, bg=COL["bg"])
         self.grid.pack(fill="both", expand=True, padx=(22, 8), pady=(0, 20))
         self.grid.bind("<Configure>", self._reflow)
+        body.bind("<Configure>", self._fit_look, add="+")
+        self._look_hidden = False
+        self.responsive = Responsive(self, side, sep, main, breakpoint=900,
+                                     on_mode=self._narrow_mode)
 
     # ------------------------------------------------------------- data
     def refresh(self):
@@ -742,7 +750,8 @@ class LibraryWindow(tk.Tk):
         from .method_guide import MethodView
         self.h_title.configure(text="The Method")
         self.hdr_caption.configure(text="GUIDE")
-        self.search.pack_forget()
+        self._search_on = False
+        self._place_search()
         self.body.pack_forget()
         if self.method_view is None:
             self.method_view = MethodView(self.main, self.open_stage)
@@ -752,8 +761,9 @@ class LibraryWindow(tk.Tk):
         self.hdr_caption.configure(text="LIBRARY")
         if self.method_view is not None:
             self.method_view.pack_forget()
-        if not self.search.winfo_ismapped():
-            self.search.pack(side="right", padx=12, anchor="s")
+        if not getattr(self, "_search_on", True):
+            self._search_on = True
+            self._place_search()
         if not self.body.winfo_ismapped():
             self.body.pack(fill="both", expand=True)
 
@@ -780,7 +790,44 @@ class LibraryWindow(tk.Tk):
         w.show(key)
         self.focus_window(w)
 
+    def _narrow_mode(self, narrow):
+        self._place_search()
+
+    def _place_search(self):
+        """Search box beside the buttons, or (half screen) on its own row
+        under the title; hidden while The Method is shown."""
+        narrow = self.responsive.narrow if hasattr(self, "responsive") else False
+        self.search.pack_forget()
+        self.search_row.pack_forget()
+        if not getattr(self, "_search_on", True):
+            return
+        if narrow:
+            self.search_row.pack(fill="x", padx=26, pady=(0, 10),
+                                 after=self.hdr)
+            self.search.pack(in_=self.search_row, fill="x")
+        else:
+            kw = {"before": self._hdr_txt} if self._hdr_txt.winfo_manager() else {}
+            self.search.pack(in_=self.hdr, side="right", padx=12, anchor="s",
+                             **kw)
+
+    def _fit_look(self, e=None):
+        """The paper details panel on the right: narrower in a small window,
+        and hidden when the paper cards would not fit beside it."""
+        w = self.body.winfo_width()
+        if w < 10:
+            return
+        hide = w < 640
+        self.look_sf.configure(width=380 if w >= 900 else 300)
+        if hide != self._look_hidden:
+            self._look_hidden = hide
+            if hide:
+                self.look_sf.pack_forget()
+            elif self.look_sf.winfo_manager() == "" and \
+                    self.grid_sf.winfo_manager():
+                self.look_sf.pack(side="right", fill="y", before=self.grid_sf)
+
     def set_filter(self, key):
+        self.responsive.hide_overlay()
         self.filter = key
         self.selected = None
         self.refresh()
